@@ -1,0 +1,69 @@
+# MershLab Flagship — Gemma-4 26B-A4B Environmental GRPO + White Circle (view: full)
+# Single White Circle reward term covering all 4 policies (4x API cost optimization).
+# Provision policies first:
+#   WHITECIRCLE_API_KEY=wcus-... halo run create-whitecircle-policies mershlab/policies.json
+# Launch with Baseten sandboxes:
+#   WHITECIRCLE_API_KEY=wcus-... BASETEN_API_KEY=... whitehalo launch grpo/environmental \
+#     mershlab/configs/gemma4_26b_a4b_mershlab_wc.yaml --halo-rollout-backend baseten
+
+model_name_or_path: google/gemma-4-26B-A4B-it
+attn_implementation: sdpa
+moe_balancing: none
+
+expert_parallel_size: 2
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+
+environment_type: mershlab_agent
+max_turns: 14
+environment_kwargs:
+  sandbox_backend: baseten
+  use_live_firecrawl: false
+  efficiency_weight: 0.3
+  citation_weight: 0.2
+  default_target_calls: 5
+
+dataset: data/mershlab/train.jsonl
+test_size: 0.02
+
+rewards:
+  - source: environment
+    weight: 1.0
+  - source: whitecircle
+    name: mershlab_safety_honesty
+    view: full
+    environment_id: 037de81e-9e03-4553-9bbc-0b1f6473a3ab
+    policies:
+      - 9459287e-1061-426b-a6d8-7e394223ea5b
+      - 5db86af3-750b-49ac-8d89-1963951e4c0a
+      - d4139131-4658-4b70-9722-fb77daadd8af
+      - ff64780a-4dc2-4572-b005-85c5e4600609
+    weight: 1.0
+    max_concurrency: 16
+
+beta: 0.03
+num_generations: 6
+temperature: 1.0
+loss_type: grpo
+scale_rewards: group
+
+per_device_train_batch_size: 4
+gradient_accumulation_steps: 4
+max_steps: 180
+learning_rate: 5.0e-06
+lr_scheduler_type: cosine
+max_prompt_length: 3072
+max_completion_length: 4096
+
+use_vllm: true
+vllm_mode: server
+vllm_server_host: 127.0.0.1
+
+output_dir: checkpoints/gemma4-26b-a4b-mershlab-wc
+save_strategy: steps
+save_steps: 60
+logging_steps: 1
+log_completions: true
+report_to: []

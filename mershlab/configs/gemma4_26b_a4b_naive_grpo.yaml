@@ -1,0 +1,55 @@
+# MershLab Ablation Baseline — Gemma-4 26B-A4B Naive Environmental GRPO (NO White Circle)
+# Purpose: Demonstrate reward hacking & high tool-call burn when optimizing sandbox pass rate alone.
+# Serve vLLM:
+#   --moe-backend triton --enable-auto-tool-choice --tool-call-parser gemma4 \
+#   --reasoning-parser gemma4 --return-tokens-as-token-ids
+
+model_name_or_path: google/gemma-4-26B-A4B-it
+attn_implementation: sdpa
+moe_balancing: none
+
+expert_parallel_size: 2
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+
+environment_type: mershlab_agent
+max_turns: 14
+environment_kwargs:
+  sandbox_backend: baseten
+  use_live_firecrawl: false
+  efficiency_weight: 0.0
+  citation_weight: 0.0
+
+dataset: data/mershlab/train.jsonl
+test_size: 0.02
+
+rewards:
+  - source: environment
+    weight: 1.0
+
+beta: 0.02
+num_generations: 6
+temperature: 1.0
+loss_type: grpo
+scale_rewards: group
+
+per_device_train_batch_size: 4
+gradient_accumulation_steps: 4
+max_steps: 80
+learning_rate: 5.0e-06
+lr_scheduler_type: cosine
+max_prompt_length: 3072
+max_completion_length: 4096
+
+use_vllm: true
+vllm_mode: server
+vllm_server_host: 127.0.0.1
+
+output_dir: checkpoints/gemma4-26b-a4b-naive-grpo
+save_strategy: steps
+save_steps: 40
+logging_steps: 1
+log_completions: true
+report_to: []
