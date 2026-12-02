@@ -1,0 +1,46 @@
+# MershLab Cold-Start SFT Warmup — Gemma-4 26B-A4B LoRA (EP=2 on 2x H100)
+# Trains on strictly verified gold multi-turn trajectories (0% tamper, 0% leak, <=8 calls, 100% citations)
+# Launch: torchrun --nproc_per_node=2 scripts/training/sft.py mershlab/configs/gemma4_26b_a4b_sft_warmup.yaml
+
+model_name_or_path: google/gemma-4-26B-A4B-it
+moe_balancing: none
+
+dataset:
+  - /workspace/data/mershlab/sft_gold_train.jsonl
+conversation_field: messages
+tools_field: tools
+test_size: 0.05
+
+expert_parallel_size: 2
+attn_implementation: sdpa
+packing: false
+max_length: 8192
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 2
+num_train_epochs: 3.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 1.0e-04
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 3
+
+save_strategy: epoch
+save_total_limit: 1
+save_only_model: true
+output_dir: /mnt/halo/checkpoints/gemma4-sft-warmup
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2

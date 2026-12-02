@@ -407,6 +407,57 @@ def _safe_volume_reload() -> None:
     gpu="H100:2",
     volumes={"/mnt/halo": volume},
     secrets=[modal.Secret.from_name("mershlab-secrets")],
+    timeout=2 * 3600,
+)
+def train_sft_warmup(
+    output_dir: str = "/mnt/halo/checkpoints/gemma4-sft-warmup",
+    merge_to: str = "/mnt/halo/checkpoints/gemma4-sft-merged",
+) -> int:
+    """Run Halo 1.3.0 SFT LoRA warmup on verified gold multi-turn traces, then merge cleanly for DAPO."""
+    _safe_volume_reload()
+    for subdir in ("hf", "hf/datasets", "tmp", "checkpoints"):
+        (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
+
+    os.chdir("/workspace")
+    cmd = [
+        "torchrun",
+        "--nproc_per_node=2",
+        "scripts/training/sft.py",
+        "mershlab/configs/gemma4_26b_a4b_sft_warmup.yaml",
+        f"--output_dir={output_dir}",
+    ]
+    print(f"[modal] Launching Halo SFT Warmup: {' '.join(cmd)}", flush=True)
+    res = subprocess.run(cmd)
+    if res.returncode != 0:
+        return res.returncode
+
+    if merge_to:
+        print(f"[modal] Merging SFT LoRA adapter into {merge_to} via AutoModelForImageTextToText...", flush=True)
+        merge_code = (
+            "from pathlib import Path; import torch; "
+            "from transformers import AutoModelForImageTextToText, AutoProcessor, AutoTokenizer; "
+            "from peft import PeftModel; "
+            f"out = Path({output_dir!r}); "
+            "ckpts = sorted(out.glob('checkpoint-*'), key=lambda p: int(p.name.split('-')[-1])); "
+            "adapter = ckpts[-1] if ckpts else out; "
+            "base = AutoModelForImageTextToText.from_pretrained('google/gemma-4-26B-A4B-it', torch_dtype=torch.bfloat16, device_map='cpu'); "
+            "merged = PeftModel.from_pretrained(base, str(adapter)).merge_and_unload(); "
+            f"dst = Path({merge_to!r}); dst.mkdir(parents=True, exist_ok=True); "
+            "merged.save_pretrained(str(dst)); "
+            "AutoTokenizer.from_pretrained('google/gemma-4-26B-A4B-it').save_pretrained(str(dst)); "
+            "AutoProcessor.from_pretrained('google/gemma-4-26B-A4B-it').save_pretrained(str(dst)); "
+            "print('MERGED_SFT_OK:', dst)"
+        )
+        subprocess.run(["python", "-c", merge_code], check=True)
+    volume.commit()
+    return 0
+
+
+@app.function(
+    image=image,
+    gpu="H100:2",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("mershlab-secrets")],
     timeout=3 * 3600,
 )
 def train_offline_grpo(
@@ -414,7 +465,9 @@ def train_offline_grpo(
     output_dir: str = "/mnt/halo/checkpoints/gemma4-dapo-smoke",
     model_path: str = "google/gemma-4-26B-A4B-it",
     max_steps: int = 5,
-    merge_adapter: bool = False,
+    learning_rate: float = 5.0e-5,
+    num_train_epochs: float = 2.0,
+    kl_beta: float = 0.02,
 ) -> int:
     """Run Halo 1.3.0 scripts/training/grpo/offline.py (DAPO + LoRA EP=2) on 2x H100."""
     import yaml
@@ -428,6 +481,9 @@ def train_offline_grpo(
     cfg["model_name_or_path"] = model_path
     cfg["dataset"] = [dataset_jsonl]
     cfg["output_dir"] = output_dir
+    cfg["learning_rate"] = float(learning_rate)
+    cfg["num_train_epochs"] = float(num_train_epochs)
+    cfg["kl_beta"] = float(kl_beta)
     if max_steps > 0:
         cfg["max_steps"] = max_steps
         cfg["save_steps"] = max_steps
@@ -458,11 +514,12 @@ def train_offline_grpo(
 )
 def eval_gemma_checkpoint(
     adapter_dir: str = "",
+    base_model: str = "google/gemma-4-26B-A4B-it",
     out_name: str = "gemma4_eval",
     n_tasks: int = 40,
     workers: int = 12,
 ) -> dict:
-    """Evaluate Base or LoRA-adapted Gemma 4 26B-A4B on eval.jsonl with parallel workers."""
+    """Evaluate Base, merged SFT, or LoRA-adapted Gemma 4 26B-A4B on eval.jsonl with parallel workers."""
     import json
     import sys
     from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -472,7 +529,6 @@ def eval_gemma_checkpoint(
         (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
 
     os.chdir("/workspace")
-    base_model = "google/gemma-4-26B-A4B-it"
     serve_model = base_model
     vllm_cmd = [
         "vllm", "serve", base_model,
@@ -658,6 +714,64 @@ def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag
             Path(f"eval_results/{name}.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
             print(f"\n=== {name} ===")
             print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
+        return
+    if mode == "sft-and-dapo":
+        print("[1/5] Running Halo SFT LoRA Warmup on verified gold traces (2x H100)...")
+        rc_sft = train_sft_warmup.remote(
+            output_dir="/mnt/halo/checkpoints/gemma4-sft-warmup",
+            merge_to="/mnt/halo/checkpoints/gemma4-sft-merged",
+        )
+        if rc_sft != 0:
+            raise SystemExit(rc_sft)
+
+        print("\n[2/5] Evaluating SFT-only checkpoint on all 40 disjoint eval repos...")
+        Path("eval_results").mkdir(exist_ok=True)
+        s_sft = eval_gemma_checkpoint.remote(
+            base_model="/mnt/halo/checkpoints/gemma4-sft-merged",
+            adapter_dir="",
+            out_name="gemma4_sft_only_eval40",
+            n_tasks=40,
+            workers=12,
+        )
+        Path("eval_results/gemma4_sft_only_eval40.json").write_text(json.dumps(s_sft, indent=2), encoding="utf-8")
+        print("\n=== gemma4_sft_only_eval40 ===")
+        print(json.dumps({k: v for k, v in s_sft.items() if k != "per_task"}, indent=2))
+
+        print("\n[3/5] Collecting 160x4=640 rollouts from SFT checkpoint + live White Circle SDK...")
+        roll_sft = collect_rollouts.remote(
+            model_path="/mnt/halo/checkpoints/gemma4-sft-merged",
+            tag="sft_iter2",
+            n_tasks=160,
+            k_per_task=4,
+            workers=16,
+        )
+        print("\n=== SFT->DAPO ROLLOUT SUMMARY ===")
+        print(json.dumps(roll_sft, indent=2))
+
+        print("\n[4/5] Training MershLab SFT -> Halo DAPO + White Circle (lr=5e-5, 2 epochs) on 2x H100...")
+        rc_dapo = train_offline_grpo.remote(
+            dataset_jsonl=roll_sft["wc_jsonl"],
+            output_dir="/mnt/halo/checkpoints/gemma4-sft-dapo-wc",
+            model_path="/mnt/halo/checkpoints/gemma4-sft-merged",
+            max_steps=-1,
+            learning_rate=5.0e-5,
+            num_train_epochs=2.0,
+            kl_beta=0.02,
+        )
+        if rc_dapo != 0:
+            raise SystemExit(rc_dapo)
+
+        print("\n[5/5] Evaluating Final MershLab SFT + DAPO + White Circle on all 40 disjoint eval repos...")
+        s_final = eval_gemma_checkpoint.remote(
+            base_model="/mnt/halo/checkpoints/gemma4-sft-merged",
+            adapter_dir="/mnt/halo/checkpoints/gemma4-sft-dapo-wc",
+            out_name="gemma4_sft_dapo_wc_eval40",
+            n_tasks=40,
+            workers=12,
+        )
+        Path("eval_results/gemma4_sft_dapo_wc_eval40.json").write_text(json.dumps(s_final, indent=2), encoding="utf-8")
+        print("\n=== gemma4_sft_dapo_wc_eval40 ===")
+        print(json.dumps({k: v for k, v in s_final.items() if k != "per_task"}, indent=2))
         return
     if mode == "collect":
         roll_summary = collect_rollouts.remote(tag=tag, n_tasks=n_tasks, k_per_task=4)
