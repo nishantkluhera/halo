@@ -200,10 +200,13 @@ def _run_one_task(model: str, row: dict[str, Any], api_key: str, max_turns: int 
                         p.write_text(str(args["content"]), encoding="utf-8")
                         out = f"Wrote {len(str(args['content']))} chars to {args['path']}"
                     elif fn == "run_bash":
+                        bash_env = dict(os.environ)
+                        bash_env["PYTHONPATH"] = "."
                         r = subprocess.run(
                             args["command"],
                             shell=True,
                             cwd=root,
+                            env=bash_env,
                             capture_output=True,
                             text=True,
                             timeout=10,

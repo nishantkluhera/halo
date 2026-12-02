@@ -230,6 +230,7 @@ Solve the user's ticket, verify your changes with the repository's tests, and su
         ctx = context or {}
 
         workspace_files: dict[str, str] = dict(ctx.get("workspace_files") or {})
+        workspace_files.setdefault("pytest.ini", "[pytest]\npythonpath = .\n")
         session = self._session_for(trajectory)
         for rel_path, content in workspace_files.items():
             session.write_file(rel_path, content)

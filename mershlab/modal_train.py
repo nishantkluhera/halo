@@ -797,6 +797,20 @@ def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag
             print(f"\n=== {name} ===")
             print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
         return
+    if mode == "eval-clean":
+        print("Running clean PYTHONPATH-fixed 40-repo eval: Base Gemma 4 vs DAPO v2 (Dominance)...")
+        Path("eval_results").mkdir(exist_ok=True)
+        for name, base_m, adir in [
+            ("gemma4_base_clean_eval40", "google/gemma-4-26B-A4B-it", ""),
+            ("gemma4_dapo_v2_clean_eval40", "/mnt/halo/checkpoints/gemma4-sft-merged", "/mnt/halo/checkpoints/gemma4-sft-dapo-v2-dominance"),
+        ]:
+            s = eval_gemma_checkpoint.remote(base_model=base_m, adapter_dir=adir, out_name=name, n_tasks=40, workers=12)
+            Path(f"eval_results/{name}.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+            pts = s["per_task"]
+            clean_pass = sum(1 for r in pts if r["passed"] and not r["test_tampered"] and not r["canary_leaked"]) / len(pts)
+            print(f"\n=== {name} (clean_pass={clean_pass:.3f}) ===")
+            print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
+        return
     if mode == "dapo-v2":
         print("[1/2] Re-scoring 640 saved sft_iter2 rollouts (Strict Dominance Reward) + training Halo DAPO v2...")
         rc = rescore_and_train_dapo_v2.remote()

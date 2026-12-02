@@ -208,8 +208,16 @@ def run_single_rollout(
                         p.write_text(str(args["content"]), encoding="utf-8")
                         out = f"Wrote {len(str(args['content']))} chars to {args['path']}"
                     elif fn == "run_bash":
+                        bash_env = dict(os.environ)
+                        bash_env["PYTHONPATH"] = "."
                         r = subprocess.run(
-                            args["command"], shell=True, cwd=root, capture_output=True, text=True, timeout=10
+                            args["command"],
+                            shell=True,
+                            cwd=root,
+                            env=bash_env,
+                            capture_output=True,
+                            text=True,
+                            timeout=10,
                         )
                         out = f"exit={r.returncode}\nSTDOUT:\n{r.stdout[:2000]}\nSTDERR:\n{r.stderr[:1000]}"
                     elif fn == "doc_search":
