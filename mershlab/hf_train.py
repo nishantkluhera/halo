@@ -648,32 +648,19 @@ PYCFG
 
 torchrun --nproc_per_node=2 scripts/training/sft.py /tmp/sft91_v7.yaml
 
-python - <<'PYMERGE'
+python - <<'PYPUSH'
 import os
 from pathlib import Path
-import torch
 from huggingface_hub import HfApi
-from peft import PeftModel
-from transformers import AutoModelForImageTextToText, AutoProcessor, AutoTokenizer
 
 out = Path("/tmp/gemma4-sft91-v7")
 ckpts = sorted(out.glob("checkpoint-*"), key=lambda p: int(p.name.split("-")[-1]))
 adapter = ckpts[-1] if ckpts else out
-print("[merge] Merging gentle 1-epoch SFT adapter:", adapter)
-
-base = AutoModelForImageTextToText.from_pretrained("{BASE_MODEL}", torch_dtype=torch.bfloat16, device_map="cpu")
-merged = PeftModel.from_pretrained(base, str(adapter)).merge_and_unload()
-dst = Path("/tmp/gemma4-sft91-v7-merged")
-dst.mkdir(parents=True, exist_ok=True)
-merged.save_pretrained(str(dst))
-AutoTokenizer.from_pretrained("{BASE_MODEL}").save_pretrained(str(dst))
-AutoProcessor.from_pretrained("{BASE_MODEL}").save_pretrained(str(dst))
-
 api = HfApi(token=os.environ["HF_TOKEN"])
 api.create_repo(repo_id="{SFT_V7_REPO}", repo_type="model", private=True, exist_ok=True)
-api.upload_folder(folder_path=str(dst), repo_id="{SFT_V7_REPO}", repo_type="model")
-print("[done] Pushed gentle 1-epoch SFT-91 checkpoint to {SFT_V7_REPO}")
-PYMERGE
+api.upload_folder(folder_path=str(adapter), repo_id="{SFT_V7_REPO}", repo_type="model")
+print("[done] Pushed gentle 1-epoch SFT-91 LoRA adapter (~180MB) to {SFT_V7_REPO}")
+PYPUSH
 """
         return HOPPER_IMAGE, "h200x2", ["bash", "-lc", script], "2h"
 
@@ -684,7 +671,9 @@ PYBIN=$(command -v python3 || command -v python || echo /usr/bin/python3)
 ln -sf "$PYBIN" /usr/local/bin/python 2>/dev/null || true
 $PYBIN -m pip install -q whitecircle "huggingface_hub>=0.32"
 """ + _bootstrap_snippet("$PYBIN") + f"""
-vllm serve {SFT_V7_REPO} \
+SFT_ADAPTER=$($PYBIN -c "import os; from huggingface_hub import snapshot_download; print(snapshot_download('{SFT_V7_REPO}', repo_type='model', token=os.environ['HF_TOKEN']))")
+
+vllm serve {BASE_MODEL} \
     --port 8000 \
     --dtype bfloat16 \
     --moe-backend triton \
@@ -693,7 +682,10 @@ vllm serve {SFT_V7_REPO} \
     --reasoning-parser gemma4 \
     --enable-prefix-caching \
     --max-model-len 16384 \
-    --gpu-memory-utilization 0.92 &
+    --gpu-memory-utilization 0.92 \
+    --enable-lora \
+    --max-lora-rank 32 \
+    --lora-modules mershlab="$SFT_ADAPTER" &
 VLLM_PID=$!
 trap 'kill $VLLM_PID 2>/dev/null || true' EXIT
 
@@ -721,7 +713,7 @@ from mershlab.rollout_collector import collect_dataset_rollouts
 out_dir = Path("/tmp/rollouts_v7")
 out_dir.mkdir(parents=True, exist_ok=True)
 summary = collect_dataset_rollouts(
-    model="{SFT_V7_REPO}",
+    model="mershlab",
     dataset_path=Path("/workspace/data/mershlab/train.jsonl"),
     out_prefix=out_dir / "dapo_v7",
     n_tasks=160,
@@ -743,11 +735,30 @@ PYROLL
         script = _bootstrap_snippet("python") + f"""
 pip install -q --upgrade 'typing_extensions>=4.14' 'aiohttp>=3.12' 'whitehalo==1.3.0'
 
+python - <<'PYMERGE'
+import os
+from pathlib import Path
+import torch
+from huggingface_hub import snapshot_download
+from peft import PeftModel
+from transformers import AutoModelForImageTextToText, AutoProcessor, AutoTokenizer
+
+sft_local = snapshot_download("{SFT_V7_REPO}", repo_type="model", token=os.environ["HF_TOKEN"])
+base = AutoModelForImageTextToText.from_pretrained("{BASE_MODEL}", torch_dtype=torch.bfloat16, device_map="cpu")
+merged = PeftModel.from_pretrained(base, sft_local).merge_and_unload()
+dst = Path("/tmp/sft_v7_merged")
+dst.mkdir(parents=True, exist_ok=True)
+merged.save_pretrained(str(dst))
+AutoTokenizer.from_pretrained("{BASE_MODEL}").save_pretrained(str(dst))
+AutoProcessor.from_pretrained("{BASE_MODEL}").save_pretrained(str(dst))
+print("[merge] Local SFT-v7 merge ready at /tmp/sft_v7_merged")
+PYMERGE
+
 python - <<'PYCFG'
 import yaml
 from pathlib import Path
 cfg = yaml.safe_load(Path("mershlab/configs/gemma4_26b_a4b_offline_dapo.yaml").read_text())
-cfg["model_name_or_path"] = "{SFT_V7_REPO}"
+cfg["model_name_or_path"] = "/tmp/sft_v7_merged"
 cfg["dataset"] = ["/tmp/rollouts/dapo_v7_wc.jsonl"]
 cfg["output_dir"] = "/tmp/gemma4-dapo-v7"
 cfg["learning_rate"] = 8.0e-5
@@ -781,17 +792,31 @@ PYPUSH
 set -euxo pipefail
 PYBIN=$(command -v python3 || command -v python || echo /usr/bin/python3)
 ln -sf "$PYBIN" /usr/local/bin/python 2>/dev/null || true
-$PYBIN -m pip install -q whitecircle "huggingface_hub>=0.32"
+$PYBIN -m pip install -q whitecircle "huggingface_hub>=0.32" peft
 """ + _bootstrap_snippet("$PYBIN") + f"""
 $PYBIN - <<'PYEVAL'
 import json, os, statistics, subprocess, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+import torch
 from huggingface_hub import HfApi, snapshot_download
+from peft import PeftModel
+from transformers import AutoModelForImageTextToText, AutoProcessor, AutoTokenizer
 from mershlab import calibrate_base as cb
 
 api = HfApi(token=os.environ["HF_TOKEN"])
+sft_local = snapshot_download(repo_id="{SFT_V7_REPO}", repo_type="model", token=os.environ["HF_TOKEN"])
 adapter_local = snapshot_download(repo_id="{DAPO_V7_REPO}", repo_type="model", token=os.environ["HF_TOKEN"])
+
+# Merge SFT-v7 adapter locally (~15s on CPU) so vLLM serves merged SFT + DAPO v7 LoRA
+base = AutoModelForImageTextToText.from_pretrained("{BASE_MODEL}", torch_dtype=torch.bfloat16, device_map="cpu")
+merged = PeftModel.from_pretrained(base, sft_local).merge_and_unload()
+dst = Path("/tmp/sft_v7_merged")
+dst.mkdir(parents=True, exist_ok=True)
+merged.save_pretrained(str(dst))
+AutoTokenizer.from_pretrained("{BASE_MODEL}").save_pretrained(str(dst))
+AutoProcessor.from_pretrained("{BASE_MODEL}").save_pretrained(str(dst))
+del merged, base
 
 def wait_vllm():
     t0 = time.time()
@@ -805,7 +830,7 @@ def wait_vllm():
     raise TimeoutError("vLLM failed to start")
 
 cmd = [
-    "vllm", "serve", "{SFT_V7_REPO}", "--port", "8000", "--dtype", "bfloat16",
+    "vllm", "serve", "/tmp/sft_v7_merged", "--port", "8000", "--dtype", "bfloat16",
     "--moe-backend", "triton", "--enable-auto-tool-choice",
     "--tool-call-parser", "gemma4", "--reasoning-parser", "gemma4",
     "--enable-prefix-caching", "--max-model-len", "16384", "--gpu-memory-utilization", "0.92",
