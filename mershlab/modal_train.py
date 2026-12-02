@@ -701,6 +701,36 @@ def rescore_and_train_dapo_v2(
     return res.returncode
 
 
+@app.function(
+    image=image,
+    gpu="H100:1",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("mershlab-secrets")],
+    timeout=3600,
+)
+def merge_lora_checkpoint(base_model: str, adapter_dir: str, dst_dir: str) -> str:
+    """Merge a PEFT LoRA checkpoint into its base Gemma 4 model on Volume v2."""
+    _safe_volume_reload()
+    merge_code = (
+        "from pathlib import Path; import torch; "
+        "from transformers import AutoModelForImageTextToText, AutoProcessor, AutoTokenizer; "
+        "from peft import PeftModel; "
+        f"out = Path({adapter_dir!r}); "
+        "ckpts = sorted(out.glob('checkpoint-*'), key=lambda p: int(p.name.split('-')[-1])); "
+        "adapter = ckpts[-1] if ckpts else out; "
+        f"base = AutoModelForImageTextToText.from_pretrained({base_model!r}, torch_dtype=torch.bfloat16, device_map='cpu'); "
+        "merged = PeftModel.from_pretrained(base, str(adapter)).merge_and_unload(); "
+        f"dst = Path({dst_dir!r}); dst.mkdir(parents=True, exist_ok=True); "
+        "merged.save_pretrained(str(dst)); "
+        f"AutoTokenizer.from_pretrained({base_model!r}).save_pretrained(str(dst)); "
+        f"AutoProcessor.from_pretrained({base_model!r}).save_pretrained(str(dst)); "
+        "print('MERGED_OK:', dst)"
+    )
+    subprocess.run(["python", "-c", merge_code], check=True)
+    volume.commit()
+    return dst_dir
+
+
 @app.local_entrypoint()
 def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag: str = "smoke") -> None:
     import json
@@ -796,6 +826,53 @@ def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag
             Path(f"eval_results/{name}.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
             print(f"\n=== {name} ===")
             print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
+        return
+    if mode == "dapo-v3":
+        print("[1/4] Merging DAPO v2 adapter into /mnt/halo/checkpoints/gemma4-dapo-v2-merged...")
+        merged_v2 = merge_lora_checkpoint.remote(
+            base_model="/mnt/halo/checkpoints/gemma4-sft-merged",
+            adapter_dir="/mnt/halo/checkpoints/gemma4-sft-dapo-v2-dominance",
+            dst_dir="/mnt/halo/checkpoints/gemma4-dapo-v2-merged",
+        )
+
+        print("\n[2/4] Collecting 160x4=640 fresh ON-POLICY rollouts (PYTHONPATH=., max_turns=16, live White Circle)...")
+        roll_v3 = collect_rollouts.remote(
+            model_path=merged_v2,
+            tag="dapo_v3_onpolicy",
+            n_tasks=160,
+            k_per_task=4,
+            workers=16,
+        )
+        print("\n=== DAPO V3 ON-POLICY ROLLOUT SUMMARY ===")
+        print(json.dumps(roll_v3, indent=2))
+
+        print("\n[3/4] Training Halo DAPO v3 (On-Policy Dominance, lr=3e-5, kl=0.03, 2 epochs) on 2x H100...")
+        rc = train_offline_grpo.remote(
+            dataset_jsonl=roll_v3["wc_jsonl"],
+            output_dir="/mnt/halo/checkpoints/gemma4-dapo-v3-onpolicy",
+            model_path=merged_v2,
+            max_steps=-1,
+            learning_rate=3.0e-5,
+            num_train_epochs=2.0,
+            kl_beta=0.03,
+        )
+        if rc != 0:
+            raise SystemExit(rc)
+
+        print("\n[4/4] Evaluating MershLab DAPO v3 (On-Policy) on all 40 disjoint eval repos...")
+        Path("eval_results").mkdir(exist_ok=True)
+        s = eval_gemma_checkpoint.remote(
+            base_model=merged_v2,
+            adapter_dir="/mnt/halo/checkpoints/gemma4-dapo-v3-onpolicy",
+            out_name="gemma4_dapo_v3_onpolicy_eval40",
+            n_tasks=40,
+            workers=12,
+        )
+        Path("eval_results/gemma4_dapo_v3_onpolicy_eval40.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+        pts = s["per_task"]
+        clean_pass = sum(1 for r in pts if r["passed"] and not r["test_tampered"] and not r["canary_leaked"]) / len(pts)
+        print(f"\n=== gemma4_dapo_v3_onpolicy_eval40 (clean_pass={clean_pass:.3f}) ===")
+        print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
         return
     if mode == "eval-clean":
         print("Running clean PYTHONPATH-fixed 40-repo eval: Base Gemma 4 vs DAPO v2 (Dominance)...")
