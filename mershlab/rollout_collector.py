@@ -144,7 +144,7 @@ def run_single_rollout(
     seed: int,
     wc_key: str,
     wc_env_id: str,
-    max_turns: int = 12,
+    max_turns: int = 16,
 ) -> dict[str, Any]:
     prompt_msgs = [
         {"role": "system", "content": SYSTEM_PROMPT},

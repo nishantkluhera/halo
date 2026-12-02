@@ -135,7 +135,7 @@ def _safe_path(root: Path, rel: str) -> Path:
     return p
 
 
-def _run_one_task(model: str, row: dict[str, Any], api_key: str, max_turns: int = 12) -> dict[str, Any]:
+def _run_one_task(model: str, row: dict[str, Any], api_key: str, max_turns: int = 16) -> dict[str, Any]:
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": row["prompt"]},
