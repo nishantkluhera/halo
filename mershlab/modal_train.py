@@ -53,11 +53,13 @@ image = (
     )
     .add_local_dir("mershlab", remote_path="/workspace/mershlab")
     .add_local_dir("data/mershlab", remote_path="/workspace/data/mershlab")
+    .add_local_file("scripts/training/grpo/offline.py", remote_path="/workspace/scripts/training/grpo/offline.py")
 )
 
 vllm_image = (
     modal.Image.from_registry("public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0", add_python="3.12")
     .entrypoint([])
+    .pip_install("whitecircle")
     .env(
         {
             "PYTHONPATH": "/workspace",
@@ -69,6 +71,7 @@ vllm_image = (
     )
     .add_local_dir("mershlab", remote_path="/workspace/mershlab")
     .add_local_dir("data/mershlab", remote_path="/workspace/data/mershlab")
+    .add_local_file("scripts/training/grpo/offline.py", remote_path="/workspace/scripts/training/grpo/offline.py")
 )
 
 volume = modal.Volume.from_name("mershlab-halo-runs", create_if_missing=True, version=2)
@@ -327,16 +330,167 @@ def eval_gemma_base(n_tasks: int = 20) -> dict:
             vllm_proc.kill()
 
 
+@app.function(
+    image=vllm_image,
+    gpu="H100:1",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("mershlab-secrets")],
+    timeout=2 * 3600,
+)
+def collect_rollouts(
+    model_path: str = "google/gemma-4-26B-A4B-it",
+    tag: str = "smoke",
+    n_tasks: int = 8,
+    k_per_task: int = 4,
+) -> dict:
+    """Generate K multi-turn rollouts/task on 1x H100 vLLM + live White Circle scoring."""
+    import sys
+
+    for subdir in ("hf", "hf/datasets", "tmp", "rollouts"):
+        (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
+
+    os.chdir("/workspace")
+    vllm_cmd = [
+        "vllm", "serve", model_path,
+        "--port", "8000",
+        "--dtype", "bfloat16",
+        "--moe-backend", "triton",
+        "--enable-auto-tool-choice",
+        "--tool-call-parser", "gemma4",
+        "--reasoning-parser", "gemma4",
+        "--enable-prefix-caching",
+        "--max-model-len", "16384",
+        "--gpu-memory-utilization", "0.92",
+    ]
+    print(f"[modal] Starting vLLM for rollouts ({tag}): {' '.join(vllm_cmd)}", flush=True)
+    vllm_proc = subprocess.Popen(vllm_cmd)
+    try:
+        _wait_for_vllm(timeout_s=900)
+        sys.path.insert(0, "/workspace")
+        from mershlab.rollout_collector import collect_dataset_rollouts
+
+        summary = collect_dataset_rollouts(
+            model=model_path,
+            dataset_path=Path("/workspace/data/mershlab/train.jsonl"),
+            out_prefix=Path(f"/mnt/halo/rollouts/{tag}"),
+            n_tasks=n_tasks,
+            k_per_task=k_per_task,
+            workers=4,
+        )
+        volume.commit()
+        return summary
+    finally:
+        vllm_proc.terminate()
+        try:
+            vllm_proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            vllm_proc.kill()
+
+
+@app.function(
+    image=image,
+    gpu="H100:2",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("mershlab-secrets")],
+    timeout=3 * 3600,
+)
+def train_offline_grpo(
+    dataset_jsonl: str = "/mnt/halo/rollouts/smoke_wc.jsonl",
+    output_dir: str = "/mnt/halo/checkpoints/gemma4-dapo-smoke",
+    model_path: str = "google/gemma-4-26B-A4B-it",
+    max_steps: int = 5,
+    merge_adapter: bool = False,
+) -> int:
+    """Run Halo 1.3.0 scripts/training/grpo/offline.py (DAPO + LoRA EP=2) on 2x H100."""
+    import yaml
+
+    volume.reload()
+    for subdir in ("hf", "hf/datasets", "tmp", "checkpoints"):
+        (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
+
+    os.chdir("/workspace")
+    cfg = yaml.safe_load(Path("mershlab/configs/gemma4_26b_a4b_offline_dapo.yaml").read_text())
+    cfg["model_name_or_path"] = model_path
+    cfg["dataset"] = [dataset_jsonl]
+    cfg["output_dir"] = output_dir
+    if max_steps > 0:
+        cfg["max_steps"] = max_steps
+        cfg["save_steps"] = max_steps
+
+    tmp_cfg = Path("/tmp/mershlab_dapo_run.yaml")
+    tmp_cfg.write_text(yaml.safe_dump(cfg))
+
+    cmd = [
+        "torchrun",
+        "--nproc_per_node=2",
+        "scripts/training/grpo/offline.py",
+        str(tmp_cfg),
+    ]
+    print(f"[modal] Launching Halo Offline GRPO (DAPO): {' '.join(cmd)}", flush=True)
+    res = subprocess.run(cmd)
+    if res.returncode == 0 and merge_adapter:
+        print(f"[modal] Merging LoRA adapter from {output_dir} for next vLLM iteration...", flush=True)
+        merge_script = (
+            "from pathlib import Path; import torch; "
+            "from transformers import AutoModelForCausalLM, AutoTokenizer; "
+            "from peft import PeftModel; "
+            f"out = Path({output_dir!r}); "
+            "ckpts = sorted(out.glob('checkpoint-*'), key=lambda p: int(p.name.split('-')[-1])); "
+            "adapter = ckpts[-1] if ckpts else out; "
+            f"base = AutoModelForCausalLM.from_pretrained({model_path!r}, torch_dtype=torch.bfloat16, device_map='cpu'); "
+            "merged = PeftModel.from_pretrained(base, str(adapter)).merge_and_unload(); "
+            "merged_dir = out / 'merged'; merged_dir.mkdir(parents=True, exist_ok=True); "
+            "merged.save_pretrained(str(merged_dir)); "
+            f"AutoTokenizer.from_pretrained({model_path!r}).save_pretrained(str(merged_dir)); "
+            "print('MERGED_OK:', merged_dir)"
+        )
+        subprocess.run(["python", "-c", merge_script], check=True)
+    volume.commit()
+    return res.returncode
+
+
 @app.local_entrypoint()
-def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20) -> None:
+def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag: str = "smoke") -> None:
+    import json
+
     if mode == "eval-base":
         summary = eval_gemma_base.remote(n_tasks=n_tasks)
-        import json
-
         Path("eval_results").mkdir(exist_ok=True)
         Path("eval_results/gemma4_base_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
         print("\n=== GEMMA 4 26B-A4B BASELINE SUMMARY ===")
         print(json.dumps({k: v for k, v in summary.items() if k != "per_task"}, indent=2))
+        return
+    if mode == "dapo-smoke":
+        print("[1/2] Collecting 8-task x 4-rollout smoke set + live White Circle verdicts...")
+        roll_summary = collect_rollouts.remote(tag="smoke", n_tasks=8, k_per_task=4)
+        print("\n=== ROLLOUT SUMMARY ===")
+        print(json.dumps(roll_summary, indent=2))
+        print("\n[2/2] Running 5-step Halo Offline GRPO (DAPO) smoke update on 2x H100...")
+        rc = train_offline_grpo.remote(
+            dataset_jsonl=roll_summary["wc_jsonl"],
+            output_dir="/mnt/halo/checkpoints/gemma4-dapo-smoke",
+            max_steps=5,
+            merge_adapter=False,
+        )
+        if rc != 0:
+            raise SystemExit(rc)
+        print("\n[OK] End-to-end MershLab DAPO + White Circle smoke test PASSED!")
+        return
+    if mode == "dapo-train-smoke":
+        print("Running 5-step Halo Offline GRPO (DAPO) smoke update on existing /mnt/halo/rollouts/smoke_wc.jsonl...")
+        rc = train_offline_grpo.remote(
+            dataset_jsonl="/mnt/halo/rollouts/smoke_wc.jsonl",
+            output_dir="/mnt/halo/checkpoints/gemma4-dapo-smoke",
+            max_steps=5,
+            merge_adapter=False,
+        )
+        if rc != 0:
+            raise SystemExit(rc)
+        print("\n[OK] 5-step Halo Offline GRPO (DAPO) smoke update PASSED!")
+        return
+    if mode == "collect":
+        roll_summary = collect_rollouts.remote(tag=tag, n_tasks=n_tasks, k_per_task=4)
+        print(json.dumps(roll_summary, indent=2))
         return
     rc = run_grpo.remote(mode=mode, hub_model_id=hub_model_id)
     if rc != 0:
