@@ -9,6 +9,7 @@ dataset:
   - /workspace/data/mershlab/sft_gold_train.jsonl
 conversation_field: messages
 tools_field: tools
+assistant_message_template: "<|turn>model\n"
 test_size: 0.05
 
 expert_parallel_size: 2
