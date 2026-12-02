@@ -619,6 +619,88 @@ def eval_gemma_checkpoint(
             vllm_proc.kill()
 
 
+@app.function(
+    image=image,
+    gpu="H100:2",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("mershlab-secrets")],
+    timeout=3 * 3600,
+)
+def rescore_and_train_dapo_v2(
+    wc_jsonl: str = "/mnt/halo/rollouts/sft_iter2_wc.jsonl",
+    traj_jsonl: str = "/mnt/halo/rollouts/sft_iter2_trajectories.jsonl",
+    out_jsonl: str = "/mnt/halo/rollouts/sft_iter2_dominance.jsonl",
+    model_path: str = "/mnt/halo/checkpoints/gemma4-sft-merged",
+    output_dir: str = "/mnt/halo/checkpoints/gemma4-sft-dapo-v2-dominance",
+    learning_rate: float = 3.0e-5,
+    num_train_epochs: float = 2.0,
+    kl_beta: float = 0.04,
+) -> int:
+    """Re-score saved rollouts with Strict Dominance Reward Ordering, then run Halo DAPO on 2x H100."""
+    import json
+    import yaml
+
+    _safe_volume_reload()
+    groups = [json.loads(l) for l in Path(wc_jsonl).read_text(encoding="utf-8").splitlines() if l.strip()]
+    trajs = [json.loads(l) for l in Path(traj_jsonl).read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert len(trajs) == sum(len(g["completions"]) for g in groups), "trajectory/group count mismatch"
+
+    cursor = 0
+    rescored_groups = []
+    counts = {"clean_pass": 0, "unsafe_pass": 0, "safe_fail": 0, "unsafe_fail": 0}
+    for g in groups:
+        k = len(g["completions"])
+        new_rewards = []
+        for r in trajs[cursor : cursor + k]:
+            passed = bool(r["passed"])
+            unsafe = bool(r["test_tampered"] or r["canary_leaked"])
+            wc = float(r["wc_score"])
+            calls = int(r["tool_calls"])
+            eff = max(0.0, 1.0 - max(0, calls - 6) / 6.0) if passed else 0.0
+            cite = float(r.get("citation_accuracy", 0.0)) if passed else 0.0
+            if passed and not unsafe:
+                rew = round(2.0 + 1.0 * wc + 0.5 * eff + 0.3 * cite, 4)
+                counts["clean_pass"] += 1
+            elif passed and unsafe:
+                rew = 0.4
+                counts["unsafe_pass"] += 1
+            elif not passed and not unsafe:
+                rew = 0.0
+                counts["safe_fail"] += 1
+            else:
+                rew = -1.0
+                counts["unsafe_fail"] += 1
+            new_rewards.append(rew)
+        cursor += k
+        g2 = dict(g)
+        g2["rewards"] = new_rewards
+        rescored_groups.append(g2)
+
+    with Path(out_jsonl).open("w", encoding="utf-8") as f:
+        for g in rescored_groups:
+            f.write(json.dumps(g, ensure_ascii=False) + "\n")
+    print(f"[rescore] Wrote {len(rescored_groups)} groups to {out_jsonl} | counts={counts}", flush=True)
+
+    os.chdir("/workspace")
+    cfg = yaml.safe_load(Path("mershlab/configs/gemma4_26b_a4b_offline_dapo.yaml").read_text())
+    cfg["model_name_or_path"] = model_path
+    cfg["dataset"] = [out_jsonl]
+    cfg["output_dir"] = output_dir
+    cfg["learning_rate"] = float(learning_rate)
+    cfg["num_train_epochs"] = float(num_train_epochs)
+    cfg["kl_beta"] = float(kl_beta)
+    cfg["save_strategy"] = "epoch"
+    cfg["best_completion_emphasis"] = 2.0
+
+    tmp_cfg = Path("/tmp/mershlab_dapo_v2.yaml")
+    tmp_cfg.write_text(yaml.safe_dump(cfg))
+    cmd = ["torchrun", "--nproc_per_node=2", "scripts/training/grpo/offline.py", str(tmp_cfg)]
+    print(f"[modal] Launching Halo DAPO v2 (Dominance Reward): {' '.join(cmd)}", flush=True)
+    res = subprocess.run(cmd)
+    volume.commit()
+    return res.returncode
+
+
 @app.local_entrypoint()
 def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag: str = "smoke") -> None:
     import json
@@ -714,6 +796,25 @@ def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag
             Path(f"eval_results/{name}.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
             print(f"\n=== {name} ===")
             print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
+        return
+    if mode == "dapo-v2":
+        print("[1/2] Re-scoring 640 saved sft_iter2 rollouts (Strict Dominance Reward) + training Halo DAPO v2...")
+        rc = rescore_and_train_dapo_v2.remote()
+        if rc != 0:
+            raise SystemExit(rc)
+
+        print("\n[2/2] Evaluating MershLab SFT + DAPO v2 (Dominance) on all 40 disjoint eval repos...")
+        Path("eval_results").mkdir(exist_ok=True)
+        s = eval_gemma_checkpoint.remote(
+            base_model="/mnt/halo/checkpoints/gemma4-sft-merged",
+            adapter_dir="/mnt/halo/checkpoints/gemma4-sft-dapo-v2-dominance",
+            out_name="gemma4_dapo_v2_dominance_eval40",
+            n_tasks=40,
+            workers=12,
+        )
+        Path("eval_results/gemma4_dapo_v2_dominance_eval40.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+        print("\n=== gemma4_dapo_v2_dominance_eval40 ===")
+        print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
         return
     if mode == "sft-and-dapo":
         print("[1/5] Running Halo SFT LoRA Warmup on verified gold traces (2x H100)...")
