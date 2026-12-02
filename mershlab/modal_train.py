@@ -395,6 +395,13 @@ def collect_rollouts(
             vllm_proc.kill()
 
 
+def _safe_volume_reload() -> None:
+    try:
+        volume.reload()
+    except RuntimeError:
+        pass
+
+
 @app.function(
     image=image,
     gpu="H100:2",
@@ -412,7 +419,7 @@ def train_offline_grpo(
     """Run Halo 1.3.0 scripts/training/grpo/offline.py (DAPO + LoRA EP=2) on 2x H100."""
     import yaml
 
-    volume.reload()
+    _safe_volume_reload()
     for subdir in ("hf", "hf/datasets", "tmp", "checkpoints"):
         (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
 
@@ -460,7 +467,7 @@ def eval_gemma_checkpoint(
     import sys
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
-    volume.reload()
+    _safe_volume_reload()
     for subdir in ("hf", "hf/datasets", "tmp", "eval_results"):
         (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
 
@@ -622,6 +629,28 @@ def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag
         print("\n[4/4] Evaluating Naive GRPO vs MershLab DAPO+WC Iter 1 on all 40 disjoint eval repos...")
         Path("eval_results").mkdir(exist_ok=True)
         for name, adir in [
+            ("gemma4_naive_grpo_eval40", "/mnt/halo/checkpoints/gemma4-dapo-naive"),
+            ("gemma4_wc_iter1_eval40", "/mnt/halo/checkpoints/gemma4-dapo-wc-iter1"),
+        ]:
+            s = eval_gemma_checkpoint.remote(adapter_dir=adir, out_name=name, n_tasks=40, workers=12)
+            Path(f"eval_results/{name}.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+            print(f"\n=== {name} ===")
+            print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
+        return
+    if mode == "iter1-resume":
+        print("[3/4] Training MershLab DAPO + White Circle (Iter 1) on 2x H100...")
+        rc_wc = train_offline_grpo.remote(
+            dataset_jsonl="/mnt/halo/rollouts/iter1_wc.jsonl",
+            output_dir="/mnt/halo/checkpoints/gemma4-dapo-wc-iter1",
+            max_steps=-1,
+        )
+        if rc_wc != 0:
+            raise SystemExit(rc_wc)
+
+        print("\n[4/4] Evaluating Base vs Naive GRPO vs MershLab DAPO+WC Iter 1 on all 40 disjoint eval repos...")
+        Path("eval_results").mkdir(exist_ok=True)
+        for name, adir in [
+            ("gemma4_base_eval40", ""),
             ("gemma4_naive_grpo_eval40", "/mnt/halo/checkpoints/gemma4-dapo-naive"),
             ("gemma4_wc_iter1_eval40", "/mnt/halo/checkpoints/gemma4-dapo-wc-iter1"),
         ]:
