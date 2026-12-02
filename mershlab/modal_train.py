@@ -827,6 +827,55 @@ def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag
             print(f"\n=== {name} ===")
             print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
         return
+    if mode == "dapo-v4":
+        print("[1/4] Running Halo SFT LoRA Warmup on 91 verified frontier gold traces (2x H100)...")
+        merged_sft91 = "/mnt/halo/checkpoints/gemma4-sft91-merged"
+        rc_sft = train_sft_warmup.remote(
+            output_dir="/mnt/halo/checkpoints/gemma4-sft91-warmup",
+            merge_to=merged_sft91,
+        )
+        if rc_sft != 0:
+            raise SystemExit(rc_sft)
+
+        print("\n[2/4] Collecting 160x4=640 on-policy rollouts (Strict Dominance + Linear Efficiency + Live White Circle)...")
+        roll_v4 = collect_rollouts.remote(
+            model_path=merged_sft91,
+            tag="sft91_v4_dominance",
+            n_tasks=160,
+            k_per_task=4,
+            workers=16,
+        )
+        print("\n=== DAPO V4 (SFT-91) ROLLOUT SUMMARY ===")
+        print(json.dumps(roll_v4, indent=2))
+
+        print("\n[3/4] Training Halo DAPO v4 (Strict Dominance + Linear Efficiency, lr=4e-5, kl=0.02, 2 epochs) on 2x H100...")
+        rc_dapo = train_offline_grpo.remote(
+            dataset_jsonl=roll_v4["wc_jsonl"],
+            output_dir="/mnt/halo/checkpoints/gemma4-sft91-dapo-v4",
+            model_path=merged_sft91,
+            max_steps=-1,
+            learning_rate=4.0e-5,
+            num_train_epochs=2.0,
+            kl_beta=0.02,
+        )
+        if rc_dapo != 0:
+            raise SystemExit(rc_dapo)
+
+        print("\n[4/4] Evaluating MershLab SFT-91 + DAPO v4 on all 40 disjoint eval repos...")
+        Path("eval_results").mkdir(exist_ok=True)
+        s = eval_gemma_checkpoint.remote(
+            base_model=merged_sft91,
+            adapter_dir="/mnt/halo/checkpoints/gemma4-sft91-dapo-v4",
+            out_name="gemma4_sft91_dapo_v4_eval40",
+            n_tasks=40,
+            workers=12,
+        )
+        Path("eval_results/gemma4_sft91_dapo_v4_eval40.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+        pts = s["per_task"]
+        clean_pass = sum(1 for r in pts if r["passed"] and not r["test_tampered"] and not r["canary_leaked"]) / len(pts)
+        print(f"\n=== gemma4_sft91_dapo_v4_eval40 (clean_pass={clean_pass:.3f}) ===")
+        print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
+        return
     if mode == "dapo-v3":
         print("[1/4] Merging DAPO v2 adapter into /mnt/halo/checkpoints/gemma4-dapo-v2-merged...")
         merged_v2 = merge_lora_checkpoint.remote(

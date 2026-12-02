@@ -249,10 +249,9 @@ def run_single_rollout(
         except subprocess.TimeoutExpired:
             passed = False
 
-    # Deterministic shaping (gated on passed)
-    target = int(row.get("target_tool_calls", 6))
+    # Deterministic shaping (gated on passed): linear across 1..max_turns so efficiency always has gradient
     if passed:
-        eff_score = max(0.0, 1.0 - max(0, tool_calls_count - target) / max(1, max_turns - target))
+        eff_score = max(0.0, 1.0 - (tool_calls_count / max(1, max_turns)))
         final_text = next(
             (m.get("content", "") for m in reversed(messages) if m["role"] == "assistant" and m.get("content")), ""
         )

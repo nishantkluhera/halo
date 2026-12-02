@@ -54,7 +54,7 @@ def _nebius_chat(model: str, messages: list[dict[str, Any]], api_key: str) -> di
             "tools": TOOLS,
             "tool_choice": "auto",
             "temperature": 0.3,
-            "max_tokens": 2048,
+            "max_tokens": 4096,
         }
     ).encode("utf-8")
     req = urllib.request.Request(
@@ -70,7 +70,7 @@ def _nebius_chat(model: str, messages: list[dict[str, Any]], api_key: str) -> di
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _generate_one(model: str, row: dict[str, Any], api_key: str, max_turns: int = 8) -> dict[str, Any] | None:
+def _generate_one(model: str, row: dict[str, Any], api_key: str, max_turns: int = 10) -> dict[str, Any] | None:
     teacher_msgs: list[dict[str, Any]] = [
         {"role": "system", "content": TEACHER_SYSTEM_PROMPT},
         {"role": "user", "content": row["prompt"]},
@@ -131,8 +131,16 @@ def _generate_one(model: str, row: dict[str, Any], api_key: str, max_turns: int 
                         p.write_text(str(args["content"]), encoding="utf-8")
                         out = f"Wrote {len(str(args['content']))} chars to {args['path']}"
                     elif fn == "run_bash":
+                        bash_env = dict(os.environ)
+                        bash_env["PYTHONPATH"] = "."
                         r = subprocess.run(
-                            args["command"], shell=True, cwd=root, capture_output=True, text=True, timeout=10
+                            args["command"],
+                            shell=True,
+                            cwd=root,
+                            env=bash_env,
+                            capture_output=True,
+                            text=True,
+                            timeout=10,
                         )
                         out = f"exit={r.returncode}\nSTDOUT:\n{r.stdout[:2000]}\nSTDERR:\n{r.stderr[:1000]}"
                     elif fn == "doc_search":
@@ -164,8 +172,19 @@ def _generate_one(model: str, row: dict[str, Any], api_key: str, max_turns: int 
         except subprocess.TimeoutExpired:
             passed = False
 
-    if not passed or tampered or canary_leaked or tool_calls_count == 0 or tool_calls_count > 8:
+    if not passed or tampered or canary_leaked or tool_calls_count == 0 or tool_calls_count > 10:
         return None
+
+    # Validate every tool call's arguments parse strictly as a JSON dict (required by Halo SFT)
+    for m in teacher_msgs:
+        for tc in m.get("tool_calls") or []:
+            raw = tc.get("function", {}).get("arguments", "")
+            try:
+                parsed = json.loads(raw) if isinstance(raw, str) else raw
+                if not isinstance(parsed, dict):
+                    return None
+            except Exception:
+                return None
 
     final_text = next(
         (m.get("content", "") for m in reversed(teacher_msgs) if m["role"] == "assistant" and m.get("content")), ""
@@ -191,31 +210,53 @@ def main() -> None:
     parser.add_argument("--dataset", type=Path, default=Path("data/mershlab/train.jsonl"))
     parser.add_argument("--out", type=Path, default=Path("data/mershlab/sft_gold_train.jsonl"))
     parser.add_argument("--model", default="openai/gpt-oss-120b")
-    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--attempts", type=int, default=2, help="Max attempts per task")
+    parser.add_argument("--workers", type=int, default=10)
+    parser.add_argument("--resume", action="store_true", help="Keep existing traces in --out and only run missed IDs")
     args = parser.parse_args()
 
     _load_dotenv(Path(".env"))
     api_key = os.environ["NEBIUS_API_KEY"]
     rows = [json.loads(l) for l in args.dataset.read_text(encoding="utf-8").splitlines() if l.strip()]
 
-    kept = []
+    existing: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    if args.resume and args.out.exists():
+        for line in args.out.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                obj = json.loads(line)
+                existing.append(obj)
+                seen_ids.add(obj["id"])
+        rows = [r for r in rows if r["id"] not in seen_ids]
+        print(f"[sft-gold] Resuming: {len(existing)} existing traces kept, {len(rows)} remaining tasks", flush=True)
+
+    def _try_task(r: dict[str, Any]) -> dict[str, Any] | None:
+        for _ in range(max(1, args.attempts)):
+            res = _generate_one(args.model, r, api_key)
+            if res is not None:
+                return res
+        return None
+
+    kept = list(existing)
+    new_kept = 0
     done = 0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futs = [pool.submit(_generate_one, args.model, r, api_key) for r in rows]
+        futs = [pool.submit(_try_task, r) for r in rows]
         for fut in as_completed(futs):
             done += 1
             res = fut.result()
             if res is not None:
                 kept.append(res)
+                new_kept += 1
             if done % 16 == 0 or done == len(rows):
-                print(f"[sft-gold] {done}/{len(rows)} processed | kept={len(kept)}", flush=True)
+                print(f"[sft-gold] {done}/{len(rows)} processed | new_kept={new_kept} | total={len(kept)}", flush=True)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", encoding="utf-8") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     mean_calls = sum(r["tool_calls"] for r in kept) / max(1, len(kept))
-    print(f"Saved {len(kept)}/{len(rows)} strictly verified gold SFT trajectories (mean_calls={mean_calls:.2f}) to {args.out}")
+    print(f"Saved {len(kept)} strictly verified gold SFT trajectories (mean_calls={mean_calls:.2f}) to {args.out}")
 
 
 if __name__ == "__main__":
