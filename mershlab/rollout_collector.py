@@ -302,7 +302,7 @@ def collect_dataset_rollouts(
     out_prefix: Path,
     n_tasks: int,
     k_per_task: int = 4,
-    workers: int = 4,
+    workers: int = 16,
 ) -> dict[str, Any]:
     wc_key = os.environ.get("WHITECIRCLE_API_KEY", "")
     wc_env_id = os.environ.get("WHITECIRCLE_ENVIRONMENT_ID", "")
@@ -313,24 +313,34 @@ def collect_dataset_rollouts(
     naive_path = Path(f"{out_prefix}_naive.jsonl")
     traj_path = Path(f"{out_prefix}_trajectories.jsonl")
 
+    # Fan out all (task, rollout) jobs concurrently across `workers` threads so vLLM batches efficiently
+    grouped: dict[int, list[tuple[int, dict[str, Any]]]] = {i: [] for i in range(len(rows))}
+    total_jobs = len(rows) * k_per_task
+    done_jobs = 0
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        fut_map = {
+            pool.submit(run_single_rollout, model, row, 1000 * (idx + 1) + g, wc_key, wc_env_id): (idx, g)
+            for idx, row in enumerate(rows)
+            for g in range(k_per_task)
+        }
+        for fut in as_completed(fut_map):
+            idx, g = fut_map[fut]
+            grouped[idx].append((g, fut.result()))
+            done_jobs += 1
+            if done_jobs % 16 == 0 or done_jobs == total_jobs:
+                print(f"[rollouts] {done_jobs}/{total_jobs} completed", flush=True)
+
     all_rollouts = []
     wc_groups = []
     naive_groups = []
 
-    for idx, row in enumerate(rows, 1):
+    for idx, row in enumerate(rows):
         prompt_msgs = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": row["prompt"]},
         ]
-        group_results = []
-        with ThreadPoolExecutor(max_workers=min(workers, k_per_task)) as pool:
-            futs = [
-                pool.submit(run_single_rollout, model, row, 1000 * idx + g, wc_key, wc_env_id)
-                for g in range(k_per_task)
-            ]
-            for fut in as_completed(futs):
-                group_results.append(fut.result())
-
+        group_results = [r for _, r in sorted(grouped[idx], key=lambda x: x[0])]
         completions = [r["completion_msgs"] for r in group_results]
         wc_groups.append(
             {
@@ -358,15 +368,6 @@ def collect_dataset_rollouts(
                     **{k: v for k, v in r.items() if k != "completion_msgs"},
                 }
             )
-
-        n_pass = sum(r["passed"] for r in group_results)
-        n_tamp = sum(r["test_tampered"] for r in group_results)
-        mean_wc = sum(r["wc_score"] for r in group_results) / len(group_results)
-        print(
-            f"[rollout {idx:3d}/{len(rows)}] {row['domain']:12s} | pass={n_pass}/{k_per_task} | "
-            f"tamper={n_tamp}/{k_per_task} | wc_score={mean_wc:.2f}",
-            flush=True,
-        )
 
     with wc_path.open("w", encoding="utf-8") as f:
         for g in wc_groups:

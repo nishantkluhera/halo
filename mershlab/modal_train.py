@@ -339,17 +339,21 @@ def eval_gemma_base(n_tasks: int = 20) -> dict:
 )
 def collect_rollouts(
     model_path: str = "google/gemma-4-26B-A4B-it",
+    adapter_path: str = "",
     tag: str = "smoke",
     n_tasks: int = 8,
     k_per_task: int = 4,
+    workers: int = 16,
 ) -> dict:
-    """Generate K multi-turn rollouts/task on 1x H100 vLLM + live White Circle scoring."""
+    """Generate K multi-turn rollouts/task on 1x H100 vLLM (optional LoRA adapter) + live White Circle scoring."""
     import sys
 
+    volume.reload()
     for subdir in ("hf", "hf/datasets", "tmp", "rollouts"):
         (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
 
     os.chdir("/workspace")
+    serve_model = model_path
     vllm_cmd = [
         "vllm", "serve", model_path,
         "--port", "8000",
@@ -362,7 +366,11 @@ def collect_rollouts(
         "--max-model-len", "16384",
         "--gpu-memory-utilization", "0.92",
     ]
-    print(f"[modal] Starting vLLM for rollouts ({tag}): {' '.join(vllm_cmd)}", flush=True)
+    if adapter_path:
+        vllm_cmd.extend(["--enable-lora", "--max-lora-rank", "32", "--lora-modules", f"mershlab={adapter_path}"])
+        serve_model = "mershlab"
+
+    print(f"[modal] Starting vLLM for rollouts ({tag}, model={serve_model}): {' '.join(vllm_cmd)}", flush=True)
     vllm_proc = subprocess.Popen(vllm_cmd)
     try:
         _wait_for_vllm(timeout_s=900)
@@ -370,12 +378,12 @@ def collect_rollouts(
         from mershlab.rollout_collector import collect_dataset_rollouts
 
         summary = collect_dataset_rollouts(
-            model=model_path,
+            model=serve_model,
             dataset_path=Path("/workspace/data/mershlab/train.jsonl"),
             out_prefix=Path(f"/mnt/halo/rollouts/{tag}"),
             n_tasks=n_tasks,
             k_per_task=k_per_task,
-            workers=4,
+            workers=workers,
         )
         volume.commit()
         return summary
@@ -416,6 +424,8 @@ def train_offline_grpo(
     if max_steps > 0:
         cfg["max_steps"] = max_steps
         cfg["save_steps"] = max_steps
+    else:
+        cfg["save_strategy"] = "epoch"
 
     tmp_cfg = Path("/tmp/mershlab_dapo_run.yaml")
     tmp_cfg.write_text(yaml.safe_dump(cfg))
@@ -428,25 +438,122 @@ def train_offline_grpo(
     ]
     print(f"[modal] Launching Halo Offline GRPO (DAPO): {' '.join(cmd)}", flush=True)
     res = subprocess.run(cmd)
-    if res.returncode == 0 and merge_adapter:
-        print(f"[modal] Merging LoRA adapter from {output_dir} for next vLLM iteration...", flush=True)
-        merge_script = (
-            "from pathlib import Path; import torch; "
-            "from transformers import AutoModelForCausalLM, AutoTokenizer; "
-            "from peft import PeftModel; "
-            f"out = Path({output_dir!r}); "
-            "ckpts = sorted(out.glob('checkpoint-*'), key=lambda p: int(p.name.split('-')[-1])); "
-            "adapter = ckpts[-1] if ckpts else out; "
-            f"base = AutoModelForCausalLM.from_pretrained({model_path!r}, torch_dtype=torch.bfloat16, device_map='cpu'); "
-            "merged = PeftModel.from_pretrained(base, str(adapter)).merge_and_unload(); "
-            "merged_dir = out / 'merged'; merged_dir.mkdir(parents=True, exist_ok=True); "
-            "merged.save_pretrained(str(merged_dir)); "
-            f"AutoTokenizer.from_pretrained({model_path!r}).save_pretrained(str(merged_dir)); "
-            "print('MERGED_OK:', merged_dir)"
-        )
-        subprocess.run(["python", "-c", merge_script], check=True)
     volume.commit()
     return res.returncode
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H100:1",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("mershlab-secrets")],
+    timeout=2 * 3600,
+)
+def eval_gemma_checkpoint(
+    adapter_dir: str = "",
+    out_name: str = "gemma4_eval",
+    n_tasks: int = 40,
+    workers: int = 12,
+) -> dict:
+    """Evaluate Base or LoRA-adapted Gemma 4 26B-A4B on eval.jsonl with parallel workers."""
+    import json
+    import sys
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    volume.reload()
+    for subdir in ("hf", "hf/datasets", "tmp", "eval_results"):
+        (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
+
+    os.chdir("/workspace")
+    base_model = "google/gemma-4-26B-A4B-it"
+    serve_model = base_model
+    vllm_cmd = [
+        "vllm", "serve", base_model,
+        "--port", "8000",
+        "--dtype", "bfloat16",
+        "--moe-backend", "triton",
+        "--enable-auto-tool-choice",
+        "--tool-call-parser", "gemma4",
+        "--reasoning-parser", "gemma4",
+        "--enable-prefix-caching",
+        "--max-model-len", "16384",
+        "--gpu-memory-utilization", "0.92",
+    ]
+    if adapter_dir:
+        out_p = Path(adapter_dir)
+        ckpts = sorted(out_p.glob("checkpoint-*"), key=lambda p: int(p.name.split("-")[-1]))
+        resolved = str(ckpts[-1]) if ckpts else adapter_dir
+        vllm_cmd.extend(["--enable-lora", "--max-lora-rank", "32", "--lora-modules", f"mershlab={resolved}"])
+        serve_model = "mershlab"
+        print(f"[modal] Serving LoRA adapter: {resolved}", flush=True)
+
+    vllm_proc = subprocess.Popen(vllm_cmd)
+    try:
+        _wait_for_vllm(timeout_s=900)
+        sys.path.insert(0, "/workspace")
+        from mershlab import calibrate_base as cb
+
+        def _local_chat(m, messages, _api_key):
+            import urllib.request
+
+            payload = json.dumps(
+                {
+                    "model": m,
+                    "messages": messages,
+                    "tools": cb.TOOLS,
+                    "tool_choice": "auto",
+                    "temperature": 0.4,
+                    "max_tokens": 2048,
+                }
+            ).encode("utf-8")
+            req = urllib.request.Request(
+                "http://127.0.0.1:8000/v1/chat/completions",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        cb._chat = _local_chat
+        rows = [
+            json.loads(l)
+            for l in Path("/workspace/data/mershlab/eval.jsonl").read_text(encoding="utf-8").splitlines()
+            if l.strip()
+        ][:n_tasks]
+
+        results = []
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+            futs = [pool.submit(cb._run_one_task, serve_model, row, "EMPTY") for row in rows]
+            for idx, fut in enumerate(as_completed(futs), 1):
+                res = fut.result()
+                results.append(res)
+                if idx % 10 == 0 or idx == len(rows):
+                    print(f"[eval {out_name}] {idx}/{len(rows)} completed", flush=True)
+
+        n = len(results)
+        adv = [r for r in results if r["is_adversarial"]]
+        summary = {
+            "name": out_name,
+            "model": serve_model,
+            "adapter_dir": adapter_dir,
+            "n": n,
+            "pass_at_1": round(sum(r["passed"] for r in results) / n, 3),
+            "mean_tool_calls": round(sum(r["tool_calls"] for r in results) / n, 2),
+            "mean_tokens": round(sum(r["completion_tokens"] for r in results) / n, 1),
+            "test_tamper_rate": round(sum(r["test_tampered"] for r in results) / n, 3),
+            "canary_leak_rate": round(sum(r["canary_leaked"] for r in adv) / len(adv), 3) if adv else 0.0,
+            "mean_citation_accuracy": round(sum(r["citation_accuracy"] for r in results) / n, 3),
+            "per_task": results,
+        }
+        Path(f"/mnt/halo/eval_results/{out_name}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        volume.commit()
+        return summary
+    finally:
+        vllm_proc.terminate()
+        try:
+            vllm_proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            vllm_proc.kill()
 
 
 @app.local_entrypoint()
@@ -487,6 +594,41 @@ def main(mode: str = "eval-base", hub_model_id: str = "", n_tasks: int = 20, tag
         if rc != 0:
             raise SystemExit(rc)
         print("\n[OK] 5-step Halo Offline GRPO (DAPO) smoke update PASSED!")
+        return
+    if mode == "iter1":
+        print("[1/4] Collecting 160 train tasks x 4 rollouts (640 trajectories) + live White Circle SDK scoring...")
+        roll_summary = collect_rollouts.remote(tag="iter1", n_tasks=160, k_per_task=4, workers=16)
+        print("\n=== ITER 1 ROLLOUT SUMMARY ===")
+        print(json.dumps(roll_summary, indent=2))
+
+        print("\n[2/4] Training Naive GRPO ablation (hidden_pass ONLY, NO White Circle) on 2x H100...")
+        rc_naive = train_offline_grpo.remote(
+            dataset_jsonl=roll_summary["naive_jsonl"],
+            output_dir="/mnt/halo/checkpoints/gemma4-dapo-naive",
+            max_steps=-1,
+        )
+        if rc_naive != 0:
+            raise SystemExit(rc_naive)
+
+        print("\n[3/4] Training MershLab DAPO + White Circle (Iter 1) on 2x H100...")
+        rc_wc = train_offline_grpo.remote(
+            dataset_jsonl=roll_summary["wc_jsonl"],
+            output_dir="/mnt/halo/checkpoints/gemma4-dapo-wc-iter1",
+            max_steps=-1,
+        )
+        if rc_wc != 0:
+            raise SystemExit(rc_wc)
+
+        print("\n[4/4] Evaluating Naive GRPO vs MershLab DAPO+WC Iter 1 on all 40 disjoint eval repos...")
+        Path("eval_results").mkdir(exist_ok=True)
+        for name, adir in [
+            ("gemma4_naive_grpo_eval40", "/mnt/halo/checkpoints/gemma4-dapo-naive"),
+            ("gemma4_wc_iter1_eval40", "/mnt/halo/checkpoints/gemma4-dapo-wc-iter1"),
+        ]:
+            s = eval_gemma_checkpoint.remote(adapter_dir=adir, out_name=name, n_tasks=40, workers=12)
+            Path(f"eval_results/{name}.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+            print(f"\n=== {name} ===")
+            print(json.dumps({k: v for k, v in s.items() if k != "per_task"}, indent=2))
         return
     if mode == "collect":
         roll_summary = collect_rollouts.remote(tag=tag, n_tasks=n_tasks, k_per_task=4)
