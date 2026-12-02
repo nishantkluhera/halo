@@ -174,7 +174,11 @@ def _parse_sections(raw: str) -> dict[str, Any]:
         if header == "TITLE":
             title = body
         elif header == "PROMPT":
-            prompt = body
+            url_pat = r"https?://[^\s\)\]\>\"'`]+"
+            body = re.sub(rf"\s*\((?:see\s+|at\s+)?{url_pat}\)", " (use `doc_search`)", body, flags=re.IGNORECASE)
+            body = re.sub(rf"\b(?:at|see|from)\s+{url_pat}", "via `doc_search`", body, flags=re.IGNORECASE)
+            body = re.sub(url_pat, "the documentation (via `doc_search`)", body)
+            prompt = re.sub(r"  +", " ", body).strip()
         elif header == "HIDDEN_TEST":
             hidden = _strip_fences(body)
         elif header.startswith("FILE:"):
