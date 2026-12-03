@@ -85,6 +85,141 @@ def _load_kl_reference(
     )
 
 
+def _build_assistant_only_mask(
+    completion_ids,
+    completion_attention_mask,
+    asst_start_ids: list[int],
+    turn_end_ids: list[int],
+):
+    """Mask out tool/user response turns in multi-turn Offline GRPO completions.
+
+    Every completion begins inside the first assistant turn (right after the prompt's generation
+    header). Tokens remain supervised (1) through each assistant turn's end-of-turn marker
+    (`turn_end_ids`), then become masked (0) across tool/user responses until the next
+    `asst_start_ids` header finishes. Single-turn completions are completely unaffected.
+    """
+    if not asst_start_ids or not turn_end_ids:
+        return completion_attention_mask
+    bsz, seqlen = completion_ids.shape
+    ids_cpu = completion_ids.detach().cpu().tolist()
+    attn_cpu = completion_attention_mask.detach().cpu().tolist()
+    mask_rows = []
+    n_start = len(asst_start_ids)
+    n_end = len(turn_end_ids)
+    for b in range(bsz):
+        row_ids = ids_cpu[b]
+        row_attn = attn_cpu[b]
+        row_mask = [0] * seqlen
+        in_asst = True
+        t = 0
+        while t < seqlen:
+            if not row_attn[t]:
+                t += 1
+                continue
+            if in_asst:
+                if t + n_end <= seqlen and row_ids[t : t + n_end] == turn_end_ids:
+                    for k in range(n_end):
+                        row_mask[t + k] = 1
+                    t += n_end
+                    in_asst = False
+                else:
+                    row_mask[t] = 1
+                    t += 1
+            else:
+                if t + n_start <= seqlen and row_ids[t : t + n_start] == asst_start_ids:
+                    t += n_start
+                    in_asst = True
+                else:
+                    t += 1
+        # Safety fallback: never return an all-zero mask if a row had valid tokens
+        if sum(row_mask) == 0 and sum(row_attn) > 0:
+            row_mask = list(row_attn)
+        mask_rows.append(row_mask)
+    import torch
+
+    return torch.tensor(mask_rows, dtype=completion_attention_mask.dtype, device=completion_attention_mask.device)
+
+
+class MultiTurnOfflineGRPOTrainer(OfflineGRPOTrainer):
+    """OfflineGRPOTrainer that supervises assistant turns only while keeping full attention over tool outputs."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        tok = self.processing_class
+        self._mt_asst_start_ids: list[int] = []
+        self._mt_turn_end_ids: list[int] = []
+        self._mt_logged = False
+        for start_s, end_s in (
+            ("<|turn>model\n", "<turn|>"),
+            ("<|im_start|>assistant\n", "<|im_end|>"),
+        ):
+            s_ids = tok.encode(start_s, add_special_tokens=False)
+            e_ids = tok.encode(end_s, add_special_tokens=False)
+            if s_ids and e_ids and len(e_ids) <= 2 and tok.decode(e_ids) == end_s:
+                self._mt_asst_start_ids = s_ids
+                self._mt_turn_end_ids = e_ids
+                break
+
+    def _loss_mask(self, batch):
+        mask = _build_assistant_only_mask(
+            batch["completion_input_ids"],
+            batch["completion_attention_mask"],
+            self._mt_asst_start_ids,
+            self._mt_turn_end_ids,
+        )
+        if not self._mt_logged and self.accelerator.is_main_process:
+            tot = int(batch["completion_attention_mask"].sum().item())
+            kept = int(mask.sum().item())
+            pct = 100.0 * kept / max(1, tot)
+            print(
+                f"[multi-turn-mask] assistant_tokens={kept}/{tot} ({pct:.1f}%) "
+                f"start_ids={self._mt_asst_start_ids} end_ids={self._mt_turn_end_ids}",
+                flush=True,
+            )
+            self._mt_logged = True
+        return mask
+
+    def _row_loss_token_counts(self, batch):
+        if self.parallelism_config.is_cp_mode:
+            return super()._row_loss_token_counts(batch)
+        return self._loss_mask(batch).sum(dim=1, dtype=self.model.dtype if False else batch["completion_attention_mask"].float().dtype)
+
+    def _compute_loss_inner(self, model, inputs, normalizer=None):
+        if self.parallelism_config.is_cp_mode:
+            return super()._compute_loss_inner(model, inputs, normalizer)
+        import torch
+        from halo.trainers.grpo.objective.offline_loss import offline_loss
+        from halo.trainers.grpo.offline.trainer import REF_PER_TOKEN_LOGPS_COLUMN
+
+        input_ids, attention_mask, logits_to_keep = self._joined_rows(inputs)
+        loss_mask = self._loss_mask(inputs)
+        advantages = inputs["advantage"]
+        logps = self._get_per_token_logps(model, input_ids, attention_mask, logits_to_keep)
+
+        ref_logps = None
+        if self.beta != 0.0:
+            if self._precompute_reference:
+                ref_logps = inputs.get(REF_PER_TOKEN_LOGPS_COLUMN)
+                if ref_logps is None:
+                    raise RuntimeError("Offline GRPO needs the checkpointed run-start reference on every row")
+            else:
+                with torch.no_grad(), self._reference_policy() as reference:
+                    ref_logps = self._get_per_token_logps(reference, input_ids, attention_mask, logits_to_keep)
+        per_token_loss, sample_values = self._token_objective(
+            logps, advantages, ref_logps, self._live_min_log_prob
+        )
+        loss = offline_loss(
+            per_token_loss,
+            loss_mask,
+            inputs["group_size"],
+            loss_type=self.loss_type,
+            max_completion_length=self.max_completion_length,
+            normalizer=normalizer,
+        )
+        self._record_sign_metrics(sample_values, advantages, loss_mask)
+        return loss
+
+
 def main():
     args, offline_grpo_config, model_config, dist_args = parse_script_args(
         OfflineGRPOScriptArguments, OfflineGRPOConfig, ModelArguments, ParallelismArguments
@@ -207,7 +342,7 @@ def main():
     barrier()
 
     export_processor = load_export_processor(model_config, args, tokenizer)
-    trainer = OfflineGRPOTrainer(
+    trainer = MultiTurnOfflineGRPOTrainer(
         model=model,
         args=offline_grpo_config,
         train_dataset=train_dataset,
