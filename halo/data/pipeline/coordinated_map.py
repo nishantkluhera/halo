@@ -444,6 +444,26 @@ def coordinated_pack(
         raise ValueError(f"Invalid packing strategy {strategy!r}: TRL packs with one of {sorted(_TRL_PACKERS)}.")
     operation_name = f"packing the {split} split"
     documents = dataset.remove_columns("attention_mask") if "attention_mask" in dataset.column_names else dataset
+    if not datasets.is_caching_enabled():
+        if not len(documents):
+            raise ValueError(f"Cannot pack the {split} split: it has no rows.")
+        packer = _TRL_PACKERS[strategy]
+        table = documents.data.table
+        packed_table = pa.concat_tables(
+            [
+                packer(table.slice(start, _PACK_BATCH_ROWS), seq_length)
+                for start in range(0, len(documents), _PACK_BATCH_ROWS)
+            ]
+        )
+        packed = Dataset(packed_table)
+        source_format = documents.format
+        added = [name for name in packed.column_names if name not in documents.column_names]
+        return packed.with_format(
+            source_format["type"],
+            columns=source_format["columns"] + added,
+            output_all_columns=source_format["output_all_columns"],
+            **source_format["format_kwargs"],
+        )
     # Wrapped rows once packed without ``seq_lengths``: a distinct name never serves those.
     cache_strategy = "wrapped_documents" if strategy == "wrapped" else strategy
     cache_file_name = packed_cache_file_name(documents, cache_strategy, seq_length, split)
