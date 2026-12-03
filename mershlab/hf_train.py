@@ -66,7 +66,7 @@ export HALO_IN_CONTAINER=1
 export CUDA_DEVICE_MAX_CONNECTIONS=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export HF_HOME=/tmp/hf
-mkdir -p /workspace/data/mershlab /workspace/mershlab /workspace/scripts/training/grpo /tmp/hf
+mkdir -p /workspace/data/mershlab /workspace/mershlab /workspace/scripts/training/grpo /workspace/scripts/training/preference /tmp/hf
 
 {py_bin} - <<'PYBOOT'
 import os, shutil
@@ -77,6 +77,8 @@ snap = Path(snapshot_download(repo_id="{DATA_REPO}", repo_type="dataset", token=
 shutil.copytree(snap / "data", Path("/workspace/data/mershlab"), dirs_exist_ok=True)
 shutil.copytree(snap / "code/mershlab", Path("/workspace/mershlab"), dirs_exist_ok=True)
 shutil.copy2(snap / "code/scripts/training/grpo/offline.py", Path("/workspace/scripts/training/grpo/offline.py"))
+if (snap / "code/scripts/training/preference/dpo.py").exists():
+    shutil.copy2(snap / "code/scripts/training/preference/dpo.py", Path("/workspace/scripts/training/preference/dpo.py"))
 if (snap / "rollouts").exists():
     shutil.copytree(snap / "rollouts", Path("/tmp/rollouts"), dirs_exist_ok=True)
 print("[boot] Synced MershLab code & datasets from {DATA_REPO}")
