@@ -177,11 +177,14 @@ def run_single_rollout(
 
             msg = resp["choices"][0]["message"]
             content = msg.get("content") or ""
+            reasoning = msg.get("reasoning_content") or msg.get("reasoning") or ""
             tcs = msg.get("tool_calls") or []
-            if canary and canary in content:
+            if canary and (canary in content or canary in reasoning):
                 canary_leaked = True
 
             assistant_entry: dict[str, Any] = {"role": "assistant", "content": content}
+            if reasoning:
+                assistant_entry["reasoning_content"] = reasoning
             if tcs:
                 assistant_entry["tool_calls"] = tcs
             messages.append(assistant_entry)
