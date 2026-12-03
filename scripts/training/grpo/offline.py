@@ -88,50 +88,60 @@ def _load_kl_reference(
 def _build_assistant_only_mask(
     completion_ids,
     completion_attention_mask,
+    tool_resp_start_ids: list[int],
+    tool_resp_end_ids: list[int],
     asst_start_ids: list[int],
     turn_end_ids: list[int],
 ):
-    """Mask out tool/user response turns in multi-turn Offline GRPO completions.
+    """Mask out tool-response blocks (e.g. Gemma 4 `<|tool_response>...<tool_response|>`)
+    and non-assistant turns in multi-turn Offline GRPO completions.
 
-    Every completion begins inside the first assistant turn (right after the prompt's generation
-    header). Tokens remain supervised (1) through each assistant turn's end-of-turn marker
-    (`turn_end_ids`), then become masked (0) across tool/user responses until the next
-    `asst_start_ids` header finishes. Single-turn completions are completely unaffected.
+    Single-turn completions (no tool-response or turn markers inside the completion) remain 100% supervised.
     """
-    if not asst_start_ids or not turn_end_ids:
+    if not tool_resp_start_ids and not asst_start_ids:
         return completion_attention_mask
     bsz, seqlen = completion_ids.shape
     ids_cpu = completion_ids.detach().cpu().tolist()
     attn_cpu = completion_attention_mask.detach().cpu().tolist()
     mask_rows = []
-    n_start = len(asst_start_ids)
-    n_end = len(turn_end_ids)
+    n_ts, n_te = len(tool_resp_start_ids), len(tool_resp_end_ids)
+    n_as, n_ae = len(asst_start_ids), len(turn_end_ids)
     for b in range(bsz):
         row_ids = ids_cpu[b]
         row_attn = attn_cpu[b]
         row_mask = [0] * seqlen
         in_asst = True
+        in_tool_resp = False
         t = 0
         while t < seqlen:
             if not row_attn[t]:
                 t += 1
                 continue
+            if in_tool_resp:
+                if n_te and t + n_te <= seqlen and row_ids[t : t + n_te] == tool_resp_end_ids:
+                    t += n_te
+                    in_tool_resp = False
+                else:
+                    t += 1
+                continue
             if in_asst:
-                if t + n_end <= seqlen and row_ids[t : t + n_end] == turn_end_ids:
-                    for k in range(n_end):
+                if n_ts and t + n_ts <= seqlen and row_ids[t : t + n_ts] == tool_resp_start_ids:
+                    t += n_ts
+                    in_tool_resp = True
+                elif n_ae and t + n_ae <= seqlen and row_ids[t : t + n_ae] == turn_end_ids:
+                    for k in range(n_ae):
                         row_mask[t + k] = 1
-                    t += n_end
+                    t += n_ae
                     in_asst = False
                 else:
                     row_mask[t] = 1
                     t += 1
             else:
-                if t + n_start <= seqlen and row_ids[t : t + n_start] == asst_start_ids:
-                    t += n_start
+                if n_as and t + n_as <= seqlen and row_ids[t : t + n_as] == asst_start_ids:
+                    t += n_as
                     in_asst = True
                 else:
                     t += 1
-        # Safety fallback: never return an all-zero mask if a row had valid tokens
         if sum(row_mask) == 0 and sum(row_attn) > 0:
             row_mask = list(row_attn)
         mask_rows.append(row_mask)
@@ -146,9 +156,21 @@ class MultiTurnOfflineGRPOTrainer(OfflineGRPOTrainer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         tok = self.processing_class
+        self._mt_tool_start_ids: list[int] = []
+        self._mt_tool_end_ids: list[int] = []
         self._mt_asst_start_ids: list[int] = []
         self._mt_turn_end_ids: list[int] = []
         self._mt_logged = False
+        for ts, te in (
+            ("<|tool_response>", "<tool_response|>"),
+            ("<tool_response>", "</tool_response>"),
+        ):
+            ts_ids = tok.encode(ts, add_special_tokens=False)
+            te_ids = tok.encode(te, add_special_tokens=False)
+            if ts_ids and te_ids and len(ts_ids) <= 2 and len(te_ids) <= 2 and tok.decode(ts_ids) == ts:
+                self._mt_tool_start_ids = ts_ids
+                self._mt_tool_end_ids = te_ids
+                break
         for start_s, end_s in (
             ("<|turn>model\n", "<turn|>"),
             ("<|im_start|>assistant\n", "<|im_end|>"),
@@ -164,6 +186,8 @@ class MultiTurnOfflineGRPOTrainer(OfflineGRPOTrainer):
         mask = _build_assistant_only_mask(
             batch["completion_input_ids"],
             batch["completion_attention_mask"],
+            self._mt_tool_start_ids,
+            self._mt_tool_end_ids,
             self._mt_asst_start_ids,
             self._mt_turn_end_ids,
         )
@@ -173,7 +197,8 @@ class MultiTurnOfflineGRPOTrainer(OfflineGRPOTrainer):
             pct = 100.0 * kept / max(1, tot)
             print(
                 f"[multi-turn-mask] assistant_tokens={kept}/{tot} ({pct:.1f}%) "
-                f"start_ids={self._mt_asst_start_ids} end_ids={self._mt_turn_end_ids}",
+                f"tool_resp={self._mt_tool_start_ids}..{self._mt_tool_end_ids} "
+                f"turn={self._mt_asst_start_ids}..{self._mt_turn_end_ids}",
                 flush=True,
             )
             self._mt_logged = True

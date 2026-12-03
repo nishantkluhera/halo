@@ -762,9 +762,9 @@ cfg = yaml.safe_load(Path("mershlab/configs/gemma4_26b_a4b_offline_dapo.yaml").r
 cfg["model_name_or_path"] = "/tmp/sft_v7_merged"
 cfg["dataset"] = ["/tmp/rollouts/dapo_v7_wc.jsonl"]
 cfg["output_dir"] = "/tmp/gemma4-dapo-v7"
-cfg["learning_rate"] = 8.0e-5
+cfg["learning_rate"] = 5.0e-5
 cfg["num_train_epochs"] = 2.0
-cfg["kl_beta"] = 0.01
+cfg["kl_beta"] = 0.02
 cfg["save_strategy"] = "epoch"
 cfg["best_completion_emphasis"] = 2.0
 Path("/tmp/dapo_v7.yaml").write_text(yaml.safe_dump(cfg))
@@ -966,9 +966,9 @@ cfg = yaml.safe_load(Path("mershlab/configs/gemma4_26b_a4b_offline_dapo.yaml").r
 cfg["model_name_or_path"] = "{BASE_MODEL}"
 cfg["dataset"] = ["/tmp/rollouts/dapo_v6_wc.jsonl"]
 cfg["output_dir"] = "/tmp/gemma4-dapo-v8"
-cfg["learning_rate"] = 8.0e-5
+cfg["learning_rate"] = 5.0e-5
 cfg["num_train_epochs"] = 2.0
-cfg["kl_beta"] = 0.01
+cfg["kl_beta"] = 0.02
 cfg["save_strategy"] = "epoch"
 cfg["best_completion_emphasis"] = 2.0
 Path("/tmp/dapo_v8.yaml").write_text(yaml.safe_dump(cfg))
