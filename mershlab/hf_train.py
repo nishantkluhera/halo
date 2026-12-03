@@ -2169,7 +2169,7 @@ for g in groups:
             with_thinking += 1
 
 rsft_p = out_dir / "rsft_think_sft.jsonl"
-rsft_p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rsft_rows) + "\n", encoding="utf-8")
+rsft_p.write_text("\\n".join(json.dumps(r, ensure_ascii=False) for r in rsft_rows) + "\\n", encoding="utf-8")
 print(f"[rsft] Built {{len(rsft_rows)}} on-policy Gemma 4 thinking SFT rows (with_reasoning_content={{with_thinking}})")
 
 api = HfApi(token=os.environ["HF_TOKEN"])
