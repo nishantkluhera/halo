@@ -67,6 +67,9 @@ def _sanitize_msgs(msgs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if m["role"] == "tool" and "tool_call_id" in m:
             entry["tool_call_id"] = m["tool_call_id"]
         out.append(entry)
+    # Halo's preference validator requires both chosen and rejected to end on an assistant turn
+    if out and out[-1]["role"] != "assistant":
+        out.append({"role": "assistant", "content": "Reached maximum tool turns without completing the fix."})
     return out
 
 
