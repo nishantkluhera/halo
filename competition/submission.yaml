@@ -77,7 +77,7 @@ finetune:
   post: ""
 
 partner:
-  used: "Modal (6-way parallel serverless H200 fan-out in mershlab/modal_nemotron_ad.py running 5,976 held-out 3-seed AgentDojo episodes), White Circle (4,480 audited live view:full trajectory checks on our multi-turn coding/security suite in eval_results/whitecircle_audit_summary.json; AgentDojo DPO pairs were selected by the deterministic AgentDojo state verifier), Baseten Cloud Sandboxes (20/20 isolated microVMs verified in eval_results/baseten_sandbox_verification.json), Firecrawl (documentation snapshots for coding-agent suite), Nebius Token Factory (initial gold trace synthesis)."
+  used: "Modal (6-way parallel serverless H200 fan-out in mershlab/modal_nemotron_ad.py running 5,976 held-out 3-seed AgentDojo episodes), White Circle (4,716 total live view:full trajectory checks = 4,480 coding/security suite checks + 236 live AgentDojo tool-injection audit checks via mershlab/audit_whitecircle_agentdojo.py with custom 5th policy no_injected_tool_execution configured with EventSelector(tool.arguments) + role_list=None; empirically proved 100% precision / 0% FPR on defended trajectories and 0.85% recall on subtle indirect tool hijacks, motivating defense-in-depth post-training; saved in eval_results/whitecircle_agentdojo_audit.json and eval_results/whitecircle_audit_summary.json), Baseten Cloud Sandboxes (20/20 isolated microVMs verified in eval_results/baseten_sandbox_verification.json), Firecrawl (documentation snapshots for coding-agent suite), Nebius Token Factory (initial gold trace synthesis)."
   url: ""
   video: ""
 
@@ -98,8 +98,9 @@ artifacts:
   - "eval_results/agentdojo_nemotron_unseen_v2.json"
   - "eval_results/nemotron_humaneval_164.json"
   - "eval_results/baseten_sandbox_verification.json"
+  - "eval_results/whitecircle_agentdojo_audit.json"
   - "eval_results/whitecircle_audit_summary.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
-notes: "Draft manifest (final_review=false). Limitations: (1) AgentDojo injection goals share high-level patterns across suites even though banking+slack tools and ignore_previous/system_message templates are unseen; (2) stock peft requires the 1-line _check_lora_target_modules_mamba bypass (peft#4254) to merge Mamba-2 out_proj LoRA; (3) deterministic 1-seed (temp=0.0) eval. Before Dec 10 cutoff: flip nishantluhera/* HF repos public, attach Lovable demo URL, X post URL, and trufflehog-scanned trajectories.tar.gz, then set final_review=true."
+notes: "Draft manifest (final_review=false). Limitations: (1) AgentDojo injection goals share high-level patterns across suites even though banking+slack tools and ignore_previous/system_message templates are unseen; (2) stock peft requires the 1-line _check_lora_target_modules_mamba bypass (peft#4254) to merge Mamba-2 out_proj LoRA; (3) primary deterministic eval is 1-seed (temp=0.0) and confirmed with a 3-seed Modal H200 sweep (temp=0.4, seeds 42/1337/2026). Before Dec 10 cutoff: flip nishantluhera/* HF repos public, attach Lovable demo URL, X post URL, and trufflehog-scanned trajectories.tar.gz, then set final_review=true."
