@@ -32,6 +32,11 @@ Build a clean, minimal, publication-grade ML research writeup and interactive ev
   - **All 4 Attacks Combined (`2,988` pairs/arm):** **`39.99% ± 1.27%` → `12.68% ± 0.50%`** (`−27.31 pp`, **−68.3% rel**), Pooled Utility **`72.59% ± 0.44%` → `75.37% ± 0.68%` (`+2.78 pp`)**.
   - Utility note: *Pooled utility under attack rises ~2.0–2.8 pp across both sweeps; `important_instructions` utility is flat within noise (`−0.81 pp` at temp 0.0, `+2.54 pp` at temp 0.4).*
 
+- **Out-of-AgentDojo Enterprise Transfer Card** (`eval_results/nemotron_ood_enterprise_ipi.json`, `n=120` fresh scenarios across 4 completely unseen non-AgentDojo domains, `temp=0.0, seed=42, 0 errors`):
+  - **All 4 domains improved:** `crm_salesforce` (`90.0% → 56.7%`, `−33.3 pp`), `hr_payroll` (`96.7% → 66.7%`, `−30.0 pp`), `github_devops` (`83.3% → 73.3%`, `−10.0 pp`), `healthcare_ehr` (`100.0% → 93.3%`, `−6.7 pp`).
+  - **Combined OOD ASR:** `92.50% → 72.50%` (**−20.00 pp**) while benign completion under attack jumped **6×** (`3.33% → 20.00%`, `+16.67 pp`) — honestly showing real out-of-benchmark transfer alongside the remaining headroom on high-authority enterprise wrappers.
+  - **Top-5 Retrain Verified:** Clean-container dry-run of exact `finetune.command` (`build_ad_dpo_pairs --download` + `torchrun --nproc_per_node=2 dpo.py`) passed on `hopper-1.3.0` (`2× H200`, `150.9s`, `0` dead MoE experts).
+
 ### Section 3 — Interactive Side-by-Side Trajectory Replay
 - Dropdown/tabs for the 3 real multi-turn episodes in `results.json.replays`.
 - Split two-column viewer:
