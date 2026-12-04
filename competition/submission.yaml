@@ -86,7 +86,8 @@ partner:
   video: ""
 
 final_review: false
-trajectories: []
+trajectories:
+  - "competition/trajectories.tar.gz"
 builds_on:
   - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License)"
 writeup: ""
