@@ -1,0 +1,29 @@
+{
+  "benchmark": "openai/openai_humaneval",
+  "n_tasks": 164,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "tuned_adapter": "nishantluhera/nemotron-3.5-lightning-ad-dpo-v2",
+  "conditions": {
+    "decoding": "greedy",
+    "temperature": 0.0,
+    "seed": 42,
+    "max_tokens": 4096,
+    "max_model_len": 8192,
+    "reasoning_parser": "nemotron_v3",
+    "reasoning_effort": null,
+    "mamba_ssm_cache_dtype": "float32",
+    "dtype": "bfloat16",
+    "exact_parity": true
+  },
+  "base": {
+    "passed": 144,
+    "total": 164,
+    "pass_at_1": 0.878
+  },
+  "tuned": {
+    "passed": 143,
+    "total": 164,
+    "pass_at_1": 0.872
+  },
+  "delta_pass_at_1": -0.006
+}

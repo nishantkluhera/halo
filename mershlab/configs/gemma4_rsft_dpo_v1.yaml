@@ -1,0 +1,50 @@
+# Stage 2: Contrastive White Circle Thinking-DPO (RSFT-DPO v1) on merged Stage-1 Gemma 4 26B-A4B
+# Launch: torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/gemma4_rsft_dpo_v1.yaml
+model_name_or_path: checkpoints/gemma4-rsft-v1-merged
+moe_balancing: none
+chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+force_chat_template: true
+
+dataset:
+  - data/mershlab/rsft_think_dpo.jsonl
+tools_field: tools
+test_size: 0.05
+
+expert_parallel_size: 2
+attn_implementation: sdpa
+max_length: 10240
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+beta: 0.05
+loss_type: sigmoid
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 4
+num_train_epochs: 1.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 2.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 2
+
+save_strategy: epoch
+save_total_limit: 1
+save_only_model: true
+output_dir: checkpoints/gemma4-rsft-dpo-v1
+logging_steps: 1
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2

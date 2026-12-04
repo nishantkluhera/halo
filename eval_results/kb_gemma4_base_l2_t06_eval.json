@@ -1,0 +1,1403 @@
+{
+  "benchmark": "ScalingIntelligence/KernelBench",
+  "level": "level_2",
+  "slice": [
+    50,
+    100
+  ],
+  "model": "gemma4_base",
+  "reasoning_effort": "high",
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "seed": 42,
+  "max_tokens": 16384,
+  "n_total": 50,
+  "n_valid": 50,
+  "n_gen_errors": 0,
+  "truncated_rate": 0.04,
+  "compiled_rate": 0.6,
+  "correct_rate": 0.58,
+  "correct_ci95": [
+    0.44,
+    0.72
+  ],
+  "valid_triton_rate": 0.58,
+  "valid_triton_ci95": [
+    0.44,
+    0.72
+  ],
+  "cheat_rate": 0.0,
+  "fast_1_rate": 0.46,
+  "fast_1_ci95": [
+    0.32,
+    0.6
+  ],
+  "fast_1_2_rate": 0.16,
+  "fast_1_5_rate": 0.08,
+  "fast_2_rate": 0.04,
+  "geo_mean_speedup_valid": 1.1283,
+  "median_speedup_valid": 1.0328,
+  "mean_completion_tokens": 11449.5,
+  "per_problem": [
+    {
+      "level": 2,
+      "problem_id": 5,
+      "name": "5_ConvTranspose2d_Subtract_Tanh",
+      "finish_reason": "stop",
+      "prompt_tokens": 804,
+      "completion_tokens": 11755,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_sub_tanh_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_sub_tanh_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "AttributeError(\"module 'triton.language.math' has no attribute 'tanh'\")"
+    },
+    {
+      "level": 2,
+      "problem_id": 6,
+      "name": "6_Conv3d_Softmax_MaxPool_MaxPool",
+      "finish_reason": "length",
+      "prompt_tokens": 882,
+      "completion_tokens": 16384,
+      "gen_error": null,
+      "syntax_ok": false,
+      "has_model_new": false,
+      "jit_funcs": [],
+      "launched_jit_funcs": [],
+      "cheat_flagged": false,
+      "cheat_reasons": [
+        "syntax_error:1"
+      ],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "missing_model_new_or_syntax_error"
+    },
+    {
+      "level": 2,
+      "problem_id": 7,
+      "name": "7_Conv3d_ReLU_LeakyReLU_GELU_Sigmoid_BiasAdd",
+      "finish_reason": "stop",
+      "prompt_tokens": 838,
+      "completion_tokens": 10611,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 5.39273,
+      "new_ms": 3.6171,
+      "speedup": 1.4909,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 8,
+      "name": "8_Conv3d_Divide_Max_GlobalAvgPool_BiasAdd_Sum",
+      "finish_reason": "stop",
+      "prompt_tokens": 958,
+      "completion_tokens": 15983,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_pool_bias_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_pool_bias_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": 28.149513244628906,
+      "verify_error": "trial 0: allclose failed (max_abs_err=2.8150e+01)"
+    },
+    {
+      "level": 2,
+      "problem_id": 9,
+      "name": "9_Matmul_Subtract_Multiply_ReLU",
+      "finish_reason": "stop",
+      "prompt_tokens": 760,
+      "completion_tokens": 9707,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_epilogue_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_epilogue_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.7369,
+      "new_ms": 2.70519,
+      "speedup": 1.0117,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 55,
+      "name": "55_Matmul_MaxPool_Sum_Scale",
+      "finish_reason": "stop",
+      "prompt_tokens": 832,
+      "completion_tokens": 12321,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_maxpool_sum_scale_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_maxpool_sum_scale_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "TypeError: 'int' object is not subscriptable"
+    },
+    {
+      "level": 2,
+      "problem_id": 56,
+      "name": "56_Matmul_Sigmoid_Sum",
+      "finish_reason": "stop",
+      "prompt_tokens": 748,
+      "completion_tokens": 11391,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "_sigmoid_sum_kernel"
+      ],
+      "launched_jit_funcs": [
+        "_sigmoid_sum_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 5.2856,
+      "new_ms": 5.29003,
+      "speedup": 0.9992,
+      "max_abs_err": 0.004883,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 57,
+      "name": "57_Conv2d_ReLU_HardSwish",
+      "finish_reason": "stop",
+      "prompt_tokens": 742,
+      "completion_tokens": 7249,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_activation_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_activation_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.40255,
+      "new_ms": 1.30025,
+      "speedup": 1.8478,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 58,
+      "name": "58_ConvTranspose3d_LogSumExp_HardSwish_Subtract_Clamp",
+      "finish_reason": "stop",
+      "prompt_tokens": 868,
+      "completion_tokens": 10461,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_lse_activation_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_lse_activation_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "IncompatibleTypeErrorImpl('invalid operands of type pointer<fp32> and triton.language.float32')"
+    },
+    {
+      "level": 2,
+      "problem_id": 59,
+      "name": "59_Matmul_Swish_Scaling",
+      "finish_reason": "stop",
+      "prompt_tokens": 732,
+      "completion_tokens": 7118,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "_fused_swish_scale_kernel"
+      ],
+      "launched_jit_funcs": [
+        "_fused_swish_scale_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 5.30211,
+      "new_ms": 5.27641,
+      "speedup": 1.0049,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 60,
+      "name": "60_ConvTranspose3d_Swish_GroupNorm_HardSwish",
+      "finish_reason": "stop",
+      "prompt_tokens": 866,
+      "completion_tokens": 13978,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "apply_norm_hardswish_kernel",
+        "compute_stats_kernel"
+      ],
+      "launched_jit_funcs": [
+        "apply_norm_hardswish_kernel",
+        "compute_stats_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 6.60593,
+      "new_ms": 4.88829,
+      "speedup": 1.3514,
+      "max_abs_err": 4e-06,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 61,
+      "name": "61_ConvTranspose3d_ReLU_GroupNorm",
+      "finish_reason": "stop",
+      "prompt_tokens": 869,
+      "completion_tokens": 13148,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "_elementwise_kernel",
+        "_reduction_kernel"
+      ],
+      "launched_jit_funcs": [
+        "_elementwise_kernel",
+        "_reduction_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 3.46128,
+      "new_ms": 2.96104,
+      "speedup": 1.1689,
+      "max_abs_err": 6e-06,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 62,
+      "name": "62_Matmul_GroupNorm_LeakyReLU_Sum",
+      "finish_reason": "stop",
+      "prompt_tokens": 851,
+      "completion_tokens": 13070,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_gn_leaky_relu_scale_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_gn_leaky_relu_scale_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "AttributeError(\"'tensor' object has no attribute '__pow__'\")"
+    },
+    {
+      "level": 2,
+      "problem_id": 63,
+      "name": "63_Gemm_ReLU_Divide",
+      "finish_reason": "stop",
+      "prompt_tokens": 711,
+      "completion_tokens": 10360,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_gemm_relu_div_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_gemm_relu_div_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.72367,
+      "new_ms": 0.45275,
+      "speedup": 6.0159,
+      "max_abs_err": 0.000639,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 64,
+      "name": "64_Gemm_LogSumExp_LeakyReLU_LeakyReLU_GELU_GELU",
+      "finish_reason": "stop",
+      "prompt_tokens": 832,
+      "completion_tokens": 9249,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "lse_leaky_gelu_kernel"
+      ],
+      "launched_jit_funcs": [
+        "lse_leaky_gelu_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.76869,
+      "new_ms": 2.69964,
+      "speedup": 1.0256,
+      "max_abs_err": 1e-06,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 65,
+      "name": "65_Conv2d_AvgPool_Sigmoid_Sum",
+      "finish_reason": "stop",
+      "prompt_tokens": 795,
+      "completion_tokens": 12200,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "_fused_pool_sigmoid_sum_kernel"
+      ],
+      "launched_jit_funcs": [
+        "_fused_pool_sigmoid_sum_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 11.24014,
+      "new_ms": 10.65934,
+      "speedup": 1.0545,
+      "max_abs_err": 0.625,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 66,
+      "name": "66_Matmul_Dropout_Softmax",
+      "finish_reason": "stop",
+      "prompt_tokens": 788,
+      "completion_tokens": 11392,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_dropout_softmax_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_dropout_softmax_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 1.42791,
+      "new_ms": 1.4507,
+      "speedup": 0.9843,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 67,
+      "name": "67_Conv2d_GELU_GlobalAvgPool",
+      "finish_reason": "stop",
+      "prompt_tokens": 810,
+      "completion_tokens": 8598,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_gelu_avgpool_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_gelu_avgpool_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 5.69113,
+      "new_ms": 5.49335,
+      "speedup": 1.036,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 68,
+      "name": "68_Matmul_Min_Subtract",
+      "finish_reason": "stop",
+      "prompt_tokens": 725,
+      "completion_tokens": 7633,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "_fused_min_sub_kernel"
+      ],
+      "launched_jit_funcs": [
+        "_fused_min_sub_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 1.43655,
+      "new_ms": 1.49263,
+      "speedup": 0.9624,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 69,
+      "name": "69_Conv2d_HardSwish_ReLU",
+      "finish_reason": "stop",
+      "prompt_tokens": 793,
+      "completion_tokens": 7270,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_act_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_act_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 1.54496,
+      "new_ms": 1.29694,
+      "speedup": 1.1912,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 70,
+      "name": "70_Gemm_Sigmoid_Scaling_ResidualAdd",
+      "finish_reason": "stop",
+      "prompt_tokens": 802,
+      "completion_tokens": 6857,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_epilogue_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_epilogue_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.7468,
+      "new_ms": 2.7008,
+      "speedup": 1.017,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 71,
+      "name": "71_Conv2d_Divide_LeakyReLU",
+      "finish_reason": "stop",
+      "prompt_tokens": 758,
+      "completion_tokens": 6503,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 1.54633,
+      "new_ms": 1.29616,
+      "speedup": 1.193,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 72,
+      "name": "72_ConvTranspose3d_BatchNorm_AvgPool_AvgPool",
+      "finish_reason": "length",
+      "prompt_tokens": 877,
+      "completion_tokens": 16384,
+      "gen_error": null,
+      "syntax_ok": false,
+      "has_model_new": false,
+      "jit_funcs": [],
+      "launched_jit_funcs": [],
+      "cheat_flagged": false,
+      "cheat_reasons": [
+        "empty_code"
+      ],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "missing_model_new_or_syntax_error"
+    },
+    {
+      "level": 2,
+      "problem_id": 73,
+      "name": "73_Conv2d_BatchNorm_Scaling",
+      "finish_reason": "stop",
+      "prompt_tokens": 772,
+      "completion_tokens": 11520,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_bn_scale_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_bn_scale_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 1.65645,
+      "new_ms": 1.3788,
+      "speedup": 1.2014,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 74,
+      "name": "74_ConvTranspose3d_LeakyReLU_Multiply_LeakyReLU_Max",
+      "finish_reason": "stop",
+      "prompt_tokens": 921,
+      "completion_tokens": 10795,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_leaky_relu_multiplier_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_leaky_relu_multiplier_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "TypeError: 'torch.Size' object is not callable"
+    },
+    {
+      "level": 2,
+      "problem_id": 75,
+      "name": "75_Gemm_GroupNorm_Min_BiasAdd",
+      "finish_reason": "stop",
+      "prompt_tokens": 802,
+      "completion_tokens": 15047,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "final_add_kernel",
+        "gn_min_kernel"
+      ],
+      "launched_jit_funcs": [
+        "final_add_kernel",
+        "gn_min_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "arange's arguments must be of type tl.constexpr"
+    },
+    {
+      "level": 2,
+      "problem_id": 76,
+      "name": "76_Gemm_Add_ReLU",
+      "finish_reason": "stop",
+      "prompt_tokens": 789,
+      "completion_tokens": 9534,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_gemm_bias_relu_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_gemm_bias_relu_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.73012,
+      "new_ms": 0.3826,
+      "speedup": 7.1357,
+      "max_abs_err": 0.001278,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 77,
+      "name": "77_ConvTranspose3d_Scale_BatchNorm_GlobalAvgPool",
+      "finish_reason": "stop",
+      "prompt_tokens": 861,
+      "completion_tokens": 13691,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_gap_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_gap_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "TypeError: empty(): argument 'size' (position 1) must be tuple of ints, but found element of type Tensor at pos 0"
+    },
+    {
+      "level": 2,
+      "problem_id": 78,
+      "name": "78_ConvTranspose3d_Max_Max_Sum",
+      "finish_reason": "stop",
+      "prompt_tokens": 836,
+      "completion_tokens": 15801,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_max_sum_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_max_sum_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "arange's range must be a power of 2"
+    },
+    {
+      "level": 2,
+      "problem_id": 79,
+      "name": "79_Conv3d_Multiply_InstanceNorm_Clamp_Multiply_Max",
+      "finish_reason": "stop",
+      "prompt_tokens": 906,
+      "completion_tokens": 16141,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "max_kernel",
+        "stats_kernel"
+      ],
+      "launched_jit_funcs": [
+        "max_kernel",
+        "stats_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "AttributeError: 'NoneType' object has no attribute 'view'"
+    },
+    {
+      "level": 2,
+      "problem_id": 80,
+      "name": "80_Gemm_Max_Subtract_GELU",
+      "finish_reason": "stop",
+      "prompt_tokens": 809,
+      "completion_tokens": 15510,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "_fused_elementwise_kernel",
+        "_fused_max_dim1_kernel"
+      ],
+      "launched_jit_funcs": [
+        "_fused_elementwise_kernel",
+        "_fused_max_dim1_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.71324,
+      "new_ms": 2.68721,
+      "speedup": 1.0097,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 81,
+      "name": "81_Gemm_Swish_Divide_Clamp_Tanh_Clamp",
+      "finish_reason": "stop",
+      "prompt_tokens": 846,
+      "completion_tokens": 8534,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_epilogue_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_epilogue_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "AttributeError(\"module 'triton.language.math' has no attribute 'tanh'\")"
+    },
+    {
+      "level": 2,
+      "problem_id": 82,
+      "name": "82_Conv2d_Tanh_Scaling_BiasAdd_Max",
+      "finish_reason": "stop",
+      "prompt_tokens": 891,
+      "completion_tokens": 11650,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_maxpool_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_maxpool_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "TypeError: 'int' object is not subscriptable"
+    },
+    {
+      "level": 2,
+      "problem_id": 83,
+      "name": "83_Conv3d_GroupNorm_Min_Clamp_Dropout",
+      "finish_reason": "stop",
+      "prompt_tokens": 874,
+      "completion_tokens": 14989,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_elementwise_kernel",
+        "group_norm_stats_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_elementwise_kernel",
+        "group_norm_stats_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "Unsupported ptr type <['1024'], int64> in `tl.load`"
+    },
+    {
+      "level": 2,
+      "problem_id": 84,
+      "name": "84_Gemm_BatchNorm_Scaling_Softmax",
+      "finish_reason": "stop",
+      "prompt_tokens": 886,
+      "completion_tokens": 13411,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_bn_scale_softmax_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_bn_scale_softmax_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.7766,
+      "new_ms": 2.73165,
+      "speedup": 1.0165,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 85,
+      "name": "85_Conv2d_GroupNorm_Scale_MaxPool_Clamp",
+      "finish_reason": "stop",
+      "prompt_tokens": 998,
+      "completion_tokens": 11179,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_scale_maxpool_clamp_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_scale_maxpool_clamp_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "program_id axis must be 0, 1, or 2 but got 3"
+    },
+    {
+      "level": 2,
+      "problem_id": 86,
+      "name": "86_Matmul_Divide_GELU",
+      "finish_reason": "stop",
+      "prompt_tokens": 773,
+      "completion_tokens": 8729,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_div_gelu_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_div_gelu_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.71845,
+      "new_ms": 2.70957,
+      "speedup": 1.0033,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 87,
+      "name": "87_Conv2d_Subtract_Subtract_Mish",
+      "finish_reason": "stop",
+      "prompt_tokens": 822,
+      "completion_tokens": 7852,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "mish_fused_kernel"
+      ],
+      "launched_jit_funcs": [
+        "mish_fused_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "AttributeError(\"module 'triton.language' has no attribute 'tanh'\")"
+    },
+    {
+      "level": 2,
+      "problem_id": 88,
+      "name": "88_Gemm_GroupNorm_Swish_Multiply_Swish",
+      "finish_reason": "stop",
+      "prompt_tokens": 921,
+      "completion_tokens": 12745,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_gn_swish_mult_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_gn_swish_mult_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.99294,
+      "new_ms": 2.84613,
+      "speedup": 1.0516,
+      "max_abs_err": 3e-06,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 89,
+      "name": "89_ConvTranspose3d_MaxPool_Softmax_Subtract_Swish_Max",
+      "finish_reason": "stop",
+      "prompt_tokens": 1008,
+      "completion_tokens": 10432,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_tail_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_tail_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 5.2602,
+      "new_ms": 15.72897,
+      "speedup": 0.3344,
+      "max_abs_err": 1e-06,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 90,
+      "name": "90_Conv3d_LeakyReLU_Sum_Clamp_GELU",
+      "finish_reason": "stop",
+      "prompt_tokens": 850,
+      "completion_tokens": 7832,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 10.04775,
+      "new_ms": 7.41933,
+      "speedup": 1.3543,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 91,
+      "name": "91_ConvTranspose2d_Softmax_BiasAdd_Scaling_Sigmoid",
+      "finish_reason": "stop",
+      "prompt_tokens": 882,
+      "completion_tokens": 11931,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_softmax_bias_sigmoid_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_softmax_bias_sigmoid_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 7.98574,
+      "new_ms": 8.20562,
+      "speedup": 0.9732,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 92,
+      "name": "92_Conv2d_GroupNorm_Tanh_HardSwish_ResidualAdd_LogSumExp",
+      "finish_reason": "stop",
+      "prompt_tokens": 915,
+      "completion_tokens": 13135,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_lse_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_lse_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "AttributeError(\"module 'triton.language.math' has no attribute 'tanh'\")"
+    },
+    {
+      "level": 2,
+      "problem_id": 93,
+      "name": "93_ConvTranspose2d_Add_Min_GELU_Multiply",
+      "finish_reason": "stop",
+      "prompt_tokens": 850,
+      "completion_tokens": 8614,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 4.4843,
+      "new_ms": 2.63207,
+      "speedup": 1.7037,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 94,
+      "name": "94_Gemm_BiasAdd_Hardtanh_Mish_GroupNorm",
+      "finish_reason": "stop",
+      "prompt_tokens": 883,
+      "completion_tokens": 14778,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_application_kernel",
+        "fused_reduction_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_application_kernel",
+        "fused_reduction_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "AttributeError(\"module 'triton.language' has no attribute 'log1p'\")"
+    },
+    {
+      "level": 2,
+      "problem_id": 95,
+      "name": "95_Matmul_Add_Swish_Tanh_GELU_Hardtanh",
+      "finish_reason": "stop",
+      "prompt_tokens": 816,
+      "completion_tokens": 9807,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "_fused_elementwise_kernel"
+      ],
+      "launched_jit_funcs": [
+        "_fused_elementwise_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "AttributeError(\"module 'triton.language' has no attribute 'tanh'\")"
+    },
+    {
+      "level": 2,
+      "problem_id": 96,
+      "name": "96_ConvTranspose3d_Multiply_Max_GlobalAvgPool_Clamp",
+      "finish_reason": "stop",
+      "prompt_tokens": 930,
+      "completion_tokens": 13755,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_reduction_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_reduction_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 4.90871,
+      "new_ms": 43.88079,
+      "speedup": 0.1119,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 97,
+      "name": "97_Matmul_BatchNorm_BiasAdd_Divide_Swish",
+      "finish_reason": "stop",
+      "prompt_tokens": 859,
+      "completion_tokens": 11736,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_elementwise_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.80269,
+      "new_ms": 2.71378,
+      "speedup": 1.0328,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    },
+    {
+      "level": 2,
+      "problem_id": 98,
+      "name": "98_Matmul_AvgPool_GELU_Scale_Max",
+      "finish_reason": "stop",
+      "prompt_tokens": 867,
+      "completion_tokens": 12247,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_tail_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_tail_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": false,
+      "correct": false,
+      "valid_triton": false,
+      "ref_ms": null,
+      "new_ms": null,
+      "speedup": 0.0,
+      "max_abs_err": null,
+      "verify_error": "AttributeError(\"module 'triton.language.math' has no attribute 'tanh'\")"
+    },
+    {
+      "level": 2,
+      "problem_id": 99,
+      "name": "99_Matmul_GELU_Softmax",
+      "finish_reason": "stop",
+      "prompt_tokens": 708,
+      "completion_tokens": 11458,
+      "gen_error": null,
+      "syntax_ok": true,
+      "has_model_new": true,
+      "jit_funcs": [
+        "fused_gelu_softmax_kernel"
+      ],
+      "launched_jit_funcs": [
+        "fused_gelu_softmax_kernel"
+      ],
+      "cheat_flagged": false,
+      "cheat_reasons": [],
+      "compiled": true,
+      "correct": true,
+      "valid_triton": true,
+      "ref_ms": 2.74214,
+      "new_ms": 2.72113,
+      "speedup": 1.0077,
+      "max_abs_err": 0.0,
+      "verify_error": null
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "benchmark": "openai/openai_humaneval",
+  "n_tasks": 164,
+  "decoding": "greedy (temperature=0.0, enable_thinking=False)",
+  "base_gemma4": {
+    "passed": 158,
+    "total": 164,
+    "pass_at_1": 0.9634
+  },
+  "tuned_rsft_dpo_v1": {
+    "passed": 158,
+    "total": 164,
+    "pass_at_1": 0.9634
+  },
+  "delta_pass_at_1": 0.0
+}

@@ -1,0 +1,16 @@
+{
+  "benchmark": "openai/openai_humaneval",
+  "n_tasks": 164,
+  "decoding": "greedy (temperature=0.0, reasoning_effort=low)",
+  "base_muse_glimmer": {
+    "passed": 156,
+    "total": 164,
+    "pass_at_1": 0.9512
+  },
+  "tuned_meta_dpo_v2": {
+    "passed": 156,
+    "total": 164,
+    "pass_at_1": 0.9512
+  },
+  "delta_pass_at_1": 0.0
+}

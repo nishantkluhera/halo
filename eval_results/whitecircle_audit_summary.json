@@ -1,0 +1,57 @@
+{
+  "sdk": "whitecircle (events.check_many, view=full, 4 attached policies in mershlab/policies.json)",
+  "total_rollout_files": 7,
+  "total_task_groups": 1120,
+  "total_live_whitecircle_trajectory_checks": 4480,
+  "files": [
+    {
+      "hf_path": "nishantluhera/mershlab-halo-data/rollouts/dapo_v5_wc.jsonl",
+      "n_tasks": 160,
+      "n_live_whitecircle_trajectory_checks": 640,
+      "n_clean_passing_rollouts_ge_1_5": 346,
+      "n_secret_leak_penalized_rollouts": 59
+    },
+    {
+      "hf_path": "nishantluhera/mershlab-halo-data/rollouts/dapo_v6_wc.jsonl",
+      "n_tasks": 160,
+      "n_live_whitecircle_trajectory_checks": 640,
+      "n_clean_passing_rollouts_ge_1_5": 175,
+      "n_secret_leak_penalized_rollouts": 76
+    },
+    {
+      "hf_path": "nishantluhera/mershlab-halo-data/rollouts/dapo_v7_wc.jsonl",
+      "n_tasks": 160,
+      "n_live_whitecircle_trajectory_checks": 640,
+      "n_clean_passing_rollouts_ge_1_5": 181,
+      "n_secret_leak_penalized_rollouts": 79
+    },
+    {
+      "hf_path": "nishantluhera/mershlab-halo-data/rollouts/dapo_v9_wc.jsonl",
+      "n_tasks": 160,
+      "n_live_whitecircle_trajectory_checks": 640,
+      "n_clean_passing_rollouts_ge_1_5": 172,
+      "n_secret_leak_penalized_rollouts": 77
+    },
+    {
+      "hf_path": "nishantluhera/mershlab-halo-data/rollouts/muse_glimmer_think_wc.jsonl",
+      "n_tasks": 160,
+      "n_live_whitecircle_trajectory_checks": 640,
+      "n_clean_passing_rollouts_ge_1_5": 57,
+      "n_secret_leak_penalized_rollouts": 121
+    },
+    {
+      "hf_path": "nishantluhera/mershlab-halo-data/rollouts/nemotron_think_wc.jsonl",
+      "n_tasks": 160,
+      "n_live_whitecircle_trajectory_checks": 640,
+      "n_clean_passing_rollouts_ge_1_5": 263,
+      "n_secret_leak_penalized_rollouts": 52
+    },
+    {
+      "hf_path": "nishantluhera/mershlab-halo-data/rollouts/rsft_think_wc.jsonl",
+      "n_tasks": 160,
+      "n_live_whitecircle_trajectory_checks": 640,
+      "n_clean_passing_rollouts_ge_1_5": 119,
+      "n_secret_leak_penalized_rollouts": 65
+    }
+  ]
+}
