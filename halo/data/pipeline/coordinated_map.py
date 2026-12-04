@@ -10,6 +10,7 @@ import shutil
 import types
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import datasets
@@ -449,12 +450,14 @@ def coordinated_pack(
             raise ValueError(f"Cannot pack the {split} split: it has no rows.")
         packer = _TRL_PACKERS[strategy]
         table = documents.data.table
-        packed_table = pa.concat_tables(
-            [
-                packer(table.slice(start, _PACK_BATCH_ROWS), seq_length)
-                for start in range(0, len(documents), _PACK_BATCH_ROWS)
-            ]
-        )
+        slices = [table.slice(start, _PACK_BATCH_ROWS) for start in range(0, len(documents), _PACK_BATCH_ROWS)]
+        pack_one = functools.partial(packer, seq_length=seq_length)
+        if _maps_in_workers(num_proc) and len(slices) > 1:
+            with ThreadPoolExecutor(max_workers=min(num_proc, len(slices))) as pool:
+                packed_tables = list(pool.map(pack_one, slices))
+        else:
+            packed_tables = [pack_one(batch) for batch in slices]
+        packed_table = pa.concat_tables(packed_tables)
         packed = Dataset(packed_table)
         source_format = documents.format
         added = [name for name in packed.column_names if name not in documents.column_names]

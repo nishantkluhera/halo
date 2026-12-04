@@ -3,6 +3,7 @@
 import functools
 import logging
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import numpy as np
@@ -245,6 +246,34 @@ def _build_ones_mask_array(input_ids: pa.ChunkedArray) -> pa.ChunkedArray:
     return pa.chunked_array(mask_chunks, type=pa.list_(pa.int8()))
 
 
+def _encode_text_chunk(
+    backend: Any,
+    raw_texts: list[Any],
+    *,
+    cap: int | None,
+    add_eos: bool,
+    eos_id: int | None,
+) -> tuple[pa.Array | None, int]:
+    """Encode one chunk of raw text rows via Rust ``encode_batch_fast`` (GIL-releasing) into a compact ``int32``
+    Arrow list array, dropping non-string and empty rows inline."""
+    valid_texts = [text for text in raw_texts if isinstance(text, str) and text]
+    if not valid_texts:
+        return None, 0
+    encodings = backend.encode_batch_fast(valid_texts, add_special_tokens=False)
+    batch_ids: list[list[int]] = []
+    for enc in encodings:
+        ids = enc.ids
+        if cap is not None and len(ids) > cap:
+            ids = ids[:cap]
+        if add_eos:
+            ids.append(eos_id)
+        if ids:
+            batch_ids.append(ids)
+    if not batch_ids:
+        return None, 0
+    return pa.array(batch_ids, type=pa.list_(pa.int32())), len(batch_ids)
+
+
 def _tokenize_text_fast(
     dataset: Dataset,
     tokenizer: PreTrainedTokenizer,
@@ -265,34 +294,31 @@ def _tokenize_text_fast(
     id_chunks: list[pa.Array] = []
     kept_len = 0
 
-    if config.text_field in dataset.column_names:
+    if config.text_field in dataset.column_names and original_len > 0:
         text_column = dataset.data.column(config.text_field)
+        workers = resolve_map_num_proc(config.num_proc)
+        raw_chunks = [
+            text_column.slice(start, _TEXT_ENCODE_CHUNK_ROWS).to_pylist()
+            for start in range(0, original_len, _TEXT_ENCODE_CHUNK_ROWS)
+        ]
+        encode_one = functools.partial(_encode_text_chunk, backend, cap=cap, add_eos=add_eos, eos_id=eos_id)
         backend.no_padding()
         backend.no_truncation()
         try:
-            for start in range(0, original_len, _TEXT_ENCODE_CHUNK_ROWS):
-                raw_texts = text_column.slice(start, _TEXT_ENCODE_CHUNK_ROWS).to_pylist()
-                valid_texts = [text for text in raw_texts if isinstance(text, str) and text]
-                if not valid_texts:
-                    continue
-                encodings = backend.encode_batch_fast(valid_texts, add_special_tokens=False)
-                batch_ids: list[list[int]] = []
-                for enc in encodings:
-                    ids = enc.ids
-                    if cap is not None and len(ids) > cap:
-                        ids = ids[:cap]
-                    if add_eos:
-                        ids.append(eos_id)
-                    if ids:
-                        batch_ids.append(ids)
-                if batch_ids:
-                    kept_len += len(batch_ids)
-                    id_chunks.append(pa.array(batch_ids, type=pa.list_(pa.int32())))
+            if workers > 1 and len(raw_chunks) > 1:
+                with ThreadPoolExecutor(max_workers=min(workers, len(raw_chunks))) as pool:
+                    results = list(pool.map(encode_one, raw_chunks))
+            else:
+                results = [encode_one(chunk) for chunk in raw_chunks]
         finally:
             if saved_padding is not None:
                 backend.enable_padding(**saved_padding)
             if saved_truncation is not None:
                 backend.enable_truncation(**saved_truncation)
+        for arr, count in results:
+            if arr is not None:
+                id_chunks.append(arr)
+                kept_len += count
 
     if original_len > 0 and kept_len == 0:
         raise ValueError(
