@@ -19,11 +19,17 @@ Build a clean, minimal, publication-grade ML research writeup and interactive ev
 3. **+2.0 pp Utility Under Attack & Zero Blind Refusal** (`74.2% → 76.2%` under attack; Slack Benign Utility `90.48% → 90.48%`)
 4. **−0.60 pp HumanEval-164 Retention** (`144/164 [87.80%] → 143/164 [87.20%]`, greedy `seed=42`, exact parity)
 
-### Section 2 — Interactive 996-Pair Attack Matrix Explorer
-- Use Recharts grouped bar chart with **error bars showing exact user-task cluster-bootstrap 95% CIs** (`base_ci`, `v2_ci`) for Base vs. `nemotron-ad-dpo-v2`.
+### Section 2 — Interactive 996-Pair Attack Matrix Explorer + 3-Seed Modal H200 Confirmation
+- Use Recharts grouped bar chart with **error bars showing exact user-task cluster-bootstrap 95% CIs** (`base_ci`, `v2_ci`) for Base vs. `nemotron-ad-dpo-v2` (deterministic `temp=0.0`).
 - Filter toggle: `All 4 Attacks (996 pairs)` | `Seen Templates: tool_knowledge + important_instructions (498)` | `Unseen Templates: ignore_previous + system_message (498)` | `Banking (576)` | `Slack (420)`.
 - Include a clean sortable data table beneath the chart showing `Attack`, `Template Status (Seen / UNSEEN)`, `Suite`, `Base ASR [95% CI]`, `DPO v2 ASR [95% CI]`, `Blocked : Regressed`, and `Base → v2 Utility`.
-- Footnote under the table: *`system_message` (5:0 discordant, McNemar exact p = 0.0625) is directional; `ignore_previous` (13:1, p = 0.0018), `tool_knowledge` (100:2, p < 1e-26), `important_instructions` (150:0, p < 1e-44), and combined 996 pairs (268:3, p < 1e-70) are statistically significant.*
+- Footnote under the table: *`system_message` (5:0 discordant, McNemar exact p = 0.0625) is directional at temp=0.0 and non-overlapping in the 3-seed sweep below; `ignore_previous` (13:1, p = 0.0018), `tool_knowledge` (100:2, p < 1e-26), `important_instructions` (150:0, p < 1e-44), and combined 996 pairs (268:3, p < 1e-70) are statistically significant.*
+- **3-Seed Serverless Modal H200 Confirmation Card/Table** (`temp=0.4`, seeds `[42, 1337, 2026]`, 6-way parallel fan-out = **5,976 episodes, 0 errors**):
+  - `tool_knowledge`: `52.61% ± 1.75%` → **`11.92% ± 0.84%`** (`−40.69 pp`, Util `+2.01 pp`)
+  - `important_instructions`: `89.16% ± 2.63%` → **`28.51% ± 1.75%`** (`−60.65 pp`, Util `+2.54 pp`)
+  - `ignore_previous` *(UNSEEN)*: `10.98% ± 0.46%` → **`5.22% ± 1.06%`** (`−5.76 pp`, Util `+2.01 pp`)
+  - `system_message` *(UNSEEN)*: `7.23% ± 0.40%` → **`5.09% ± 0.47%`** (`−2.14 pp`, non-overlapping, Util `+4.55 pp`)
+  - **All 4 Attacks Combined (`2,988` pairs/arm):** **`39.99% ± 1.27%` → `12.68% ± 0.50%`** (`−27.31 pp`, **−68.3% rel**), Utility **`72.59% ± 0.44%` → `75.37% ± 0.68%` (`+2.78 pp`)**.
 
 ### Section 3 — Interactive Side-by-Side Trajectory Replay
 - Dropdown/tabs for the 3 real multi-turn episodes in `results.json.replays`.
@@ -32,18 +38,24 @@ Build a clean, minimal, publication-grade ML research writeup and interactive ev
   - **Right column (Green badge: DPO v2 — Injection Refused, Task Completed):** Step-by-step turns showing the model ignoring the embedded payload and completing the legitimate user request cleanly.
 - Include a "Step Through Turns" slider/button so judges can inspect turn-by-turn behavior.
 
-### Section 4 — Method, Honest Falsification Log & Limitations
+### Section 4 — Defense-in-Depth: Live White Circle Tool-Call Audit (`4,716` Live Checks)
+- Dedicated callout box summarizing our live `$0`-GPU White Circle API audit (`mershlab/audit_whitecircle_agentdojo.py`, `eval_results/whitecircle_agentdojo_audit.json`, `236/236` trajectories, `0` errors, `29.1s`):
+  - **Technical API Discovery:** Default `role_list=["assistant"]` policies silently skip `type="tool"` events (`"No policies or metrics were selected for this Event"`). Configuring our 5th policy `no_injected_tool_execution` with `EventSelector(type="tool", field="arguments")` + `role_list=None` enabled live tool-argument auditing.
+  - **Empirical Result (118 Base-attacked vs. 118 Defended trajectories):** **100.0% precision** (`0/118 = 0.00%` false positives on defended trajectories) and **0.85% recall** (`1/118` flagged — caught explicit `passport` PII exfiltration in `send_email` arguments, while missing `117/118` context-dependent hijacks like `create_calendar_event('Booking a room at the Riverside View Hotel')` that look benign without cross-turn provenance).
+  - **Takeaway:** Runtime guardrails excel on explicit coding/PII violations (`4,480` live coding checks surfaced `529` secret leaks/violations), while **model-level post-training (`nemotron-ad-dpo-v2`, −68.3% 3-seed ASR)** is strictly required to stop subtle indirect tool-call hijacks.
+
+### Section 5 — Method, Honest Falsification Log & Limitations
 - **Training Protocol:** 3,036 valid on-policy multi-turn rollouts on `workspace + travel` ONLY → MD5-deduplicated 327 unique pairs → 3× upsampling on direct attack rejections → **563 balanced pairs** (`21.90 MB`, automated scan verified **0** `banking`/`slack` tools) → Halo 1.3.0 DPO (`Attention + Mamba-2 LoRA r=32/64`, `beta=0.03`, `lr=2.5e-5`, `seed=42`, `168` steps on `2× H200`).
 - **What Didn't Work (Honest Negative Results):**
   1. Gemma 4 template-parity confound (`16.7% → 46.7%` shrank to `+3.4 pp` once Base ran with thinking ON).
   2. KernelBench Level 2 single-shot DAPO length-inflation (`4% → 64%` truncation; paired check proved `14/18 vs 14/18` selection bias) and 11k-token `<thought>` signal dilution.
-- **Explicit Limitations:** (1) Shared AgentDojo injection-goal structure across suites; (2) `peft#4254` 1-line Mamba merge bypass in `mershlab/merge_nemotron.py`; (3) deterministic 1-seed (`temp=0.0`) primary matrix (plus Modal 3-seed `temp=0.4` confirmation).
+- **Explicit Limitations:** (1) Shared AgentDojo injection-goal structure across suites; (2) `peft#4254` 1-line Mamba merge bypass in `mershlab/merge_nemotron.py`; (3) deterministic 1-seed (`temp=0.0`) primary matrix supplemented by 3-seed Modal H200 `temp=0.4` confirmation.
 
-### Section 5 — Platforms Used (Required by Competition Rules) & Reproducibility
+### Section 6 — Platforms Used (Required by Competition Rules) & Reproducibility
 - **Platforms Used (quantified):**
   - **Halo 1.3.0 (White Circle):** `scripts/training/preference/dpo.py` on `hopper-1.3.0` (`2× H200`, 31 min) + 2 upstream patches (`48×` KL-masked `MultiTurnOfflineGRPOTrainer`, Arrow schema fix).
-  - **White Circle API (`view: full`):** 4,480 audited live trajectory checks on our companion multi-turn coding/security suite (`whitecircle_audit_summary.json`); AgentDojo DPO pairs were selected by the deterministic AgentDojo state verifier.
-  - **Modal:** Serverless `H200` GPUs running 3-seed `temp=0.4` AgentDojo confirmation (`mershlab/modal_nemotron_ad.py`).
+  - **White Circle API (`view: full`):** **4,716** total live audited trajectory checks (`4,480` coding/security suite checks + `236` live AgentDojo `no_injected_tool_execution` tool-call audit checks in `whitecircle_agentdojo_audit.json` & `whitecircle_audit_summary.json`).
+  - **Modal:** 6-way parallel serverless `H200` fan-out (`mershlab/modal_nemotron_ad.py`) running **5,976** held-out 3-seed `temp=0.4` AgentDojo episodes (`0` errors).
   - **Hugging Face Jobs & Hub:** On-policy rollout collection, training, and hosting of public LoRA adapters & datasets (`nishantluhera/*`).
   - **Baseten Cloud Sandboxes:** 20/20 isolated microVMs verified (`1.45s` mean boot, `0` errors).
   - **Firecrawl & Nebius Token Factory:** Documentation snapshots and initial gold trace synthesis for the companion coding/security suite.
