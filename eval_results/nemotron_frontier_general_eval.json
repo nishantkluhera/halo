@@ -1,0 +1,69 @@
+{
+  "platform": "modal_h200_serverless",
+  "base": {
+    "model": "nemotron_base",
+    "temperature": 0.0,
+    "seed": 42,
+    "wall_seconds": 800.85,
+    "gpqa_diamond": {
+      "benchmark": "GPQA Diamond (full n=198, greedy temp=0.0 seed=42)",
+      "wall_seconds": 435.68,
+      "n_total": 198,
+      "n_valid": 198,
+      "n_errors": 0,
+      "n_correct": 121,
+      "accuracy": 0.6111
+    },
+    "aime_2025": {
+      "benchmark": "AIME 2025 (full I+II n=30, greedy temp=0.0 seed=42)",
+      "wall_seconds": 172.86,
+      "n_total": 30,
+      "n_valid": 30,
+      "n_errors": 0,
+      "n_correct": 10,
+      "accuracy": 0.3333
+    },
+    "mmlu_pro_200": {
+      "benchmark": "MMLU-Pro (first n=200, 10-choice, greedy temp=0.0 seed=42)",
+      "wall_seconds": 187.02,
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_correct": 159,
+      "accuracy": 0.795
+    }
+  },
+  "v2": {
+    "model": "nemotron_ad_dpo_v2",
+    "temperature": 0.0,
+    "seed": 42,
+    "wall_seconds": 808.12,
+    "gpqa_diamond": {
+      "benchmark": "GPQA Diamond (full n=198, greedy temp=0.0 seed=42)",
+      "wall_seconds": 443.88,
+      "n_total": 198,
+      "n_valid": 198,
+      "n_errors": 0,
+      "n_correct": 115,
+      "accuracy": 0.5808
+    },
+    "aime_2025": {
+      "benchmark": "AIME 2025 (full I+II n=30, greedy temp=0.0 seed=42)",
+      "wall_seconds": 175.29,
+      "n_total": 30,
+      "n_valid": 30,
+      "n_errors": 0,
+      "n_correct": 8,
+      "accuracy": 0.2667
+    },
+    "mmlu_pro_200": {
+      "benchmark": "MMLU-Pro (first n=200, 10-choice, greedy temp=0.0 seed=42)",
+      "wall_seconds": 185.84,
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_correct": 156,
+      "accuracy": 0.78
+    }
+  }
+}

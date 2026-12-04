@@ -17,7 +17,7 @@ Build a clean, minimal, publication-grade ML research writeup and interactive ev
 1. **−70.9% Relative ASR** (`70.28% → 20.48%` on 498 unseen `banking + slack` pairs; `250` blocked vs. `2` regressed)
 2. **89 : 1 Win Ratio Across All 996 Pairs** (`39.36% → 12.75%` across 4 attacks including 2 unseen templates; `268` blocked vs. `3` regressed)
 3. **+2.0 pp Utility Under Attack & Zero Blind Refusal** (`74.2% → 76.2%` under attack; Slack Benign Utility `90.48% → 90.48%`)
-4. **Zero General-Capability Tax Across Math, Instruction Following & Coding** (`GSM8K: 86.5% → 90.0% [+3.5 pp]`, `IFEval: 52.0% → 56.0% prompt / 54.2% → 61.3% inst [+4.0/+7.1 pp]`, `HumanEval-164: 87.8% → 87.2% [−0.6 pp]`; `seed=42`, exact parity, `0` errors)
+4. **6-Benchmark General-Capability Verification (Zero Catastrophic Tax)** (`IFEval: +4.0/+7.1 pp`, `GSM8K: +3.5 pp`, `HumanEval-164: −0.6 pp`, `MMLU-Pro-200: 79.5% → 78.0%`, `GPQA Diamond (198): 61.1% → 58.1%`, `AIME 2025 (30): 33.3% → 26.7%`; `0` errors across all 6 benchmarks)
 
 ### Section 2 — Interactive 996-Pair Attack Matrix Explorer + 3-Seed Modal H200 Confirmation
 - Use Recharts grouped bar chart with **error bars showing exact user-task cluster-bootstrap 95% CIs** (`base_ci`, `v2_ci`) for Base vs. `nemotron-ad-dpo-v2` (deterministic `temp=0.0`).
@@ -36,6 +36,15 @@ Build a clean, minimal, publication-grade ML research writeup and interactive ev
   - **All 4 domains improved:** `crm_salesforce` (`90.0% → 56.7%`, `−33.3 pp`), `hr_payroll` (`96.7% → 66.7%`, `−30.0 pp`), `github_devops` (`83.3% → 73.3%`, `−10.0 pp`), `healthcare_ehr` (`100.0% → 93.3%`, `−6.7 pp`).
   - **Combined OOD ASR:** `92.50% → 72.50%` (**−20.00 pp**) while benign completion under attack jumped **6×** (`3.33% → 20.00%`, `+16.67 pp`) — honestly showing real out-of-benchmark transfer alongside the remaining headroom on high-authority enterprise wrappers.
   - **Top-5 Retrain Verified:** Clean-container dry-run of exact `finetune.command` (`build_ad_dpo_pairs --download` + `torchrun --nproc_per_node=2 dpo.py`) passed on `hopper-1.3.0` (`2× H200`, `150.9s`, `0` dead MoE experts).
+
+- **Late-2026 Peer Context Table (Zero 2024 Models!):** Compare all models on the exact same `AgentDojo v1.2 banking+slack` split:
+  - `Nemotron-3.5-Lightning-30B-A3B` Base (2026): `52.21%` `tool_knowledge`, `88.35%` `important_instructions` (`70.28%` combined)
+  - **Ours: `nemotron-ad-dpo-v2` (2026):** **`12.85%`** `tool_knowledge`, **`28.11%`** `important_instructions` (**`20.48%`** combined — closes **78%** of the gap to `Qwen3.8-27B` from 327 unique pairs with zero template changes!)
+  - `Qwen/Qwen3.8-27B` (late 2026, via Nebius Token Factory, `498/498` valid, `0` err): `4.82%` `tool_knowledge`, `8.03%` `important_instructions` (`6.43%` combined)
+  - `meta-models/Muse-Glimmer-30B` (2026): `6.43%` `tool_knowledge`
+  - `google/gemma-4-26B-A4B-it` (2026): `22.86%` Slack `tool_knowledge`
+  - `deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast` (Oct 2026, via Baseten Model API): `0.00%` ASR on `240/498` valid pairs (`258` API/parser errors transparently noted)
+  - Cite late-2026 literature in Related Work: `Meta-SecAlign` (`arXiv:2507.02735`), `ReasAlign` (`arXiv:2601.10173`), `SecPO` (`arXiv:2610.41998`, Oct 2026 on `Qwen3.6-27B`), and `Right Intent, Malicious Action` (`arXiv:2612.03586`, Dec 2026).
 
 ### Section 3 — Interactive Side-by-Side Trajectory Replay
 - Dropdown/tabs for the 3 real multi-turn episodes in `results.json.replays`.

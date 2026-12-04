@@ -60,6 +60,9 @@ result:
     - {label: "General Capability — openai/gsm8k Math Accuracy (n=200, greedy temp=0.0, seed=42)", baseline: 0.865, value: 0.9}
     - {label: "General Capability — google/IFEval Prompt Strict Accuracy (n=150, greedy temp=0.0, seed=42)", baseline: 0.52, value: 0.56}
     - {label: "General Capability — google/IFEval Instruction Strict Accuracy (n=238, greedy temp=0.0, seed=42)", baseline: 0.542, value: 0.6134}
+    - {label: "General Capability (2025-26) — GPQA Diamond Full Accuracy (n=198, greedy temp=0.0, seed=42)", baseline: 0.6111, value: 0.5808}
+    - {label: "General Capability (2025-26) — AIME 2025 Full I+II Accuracy (n=30, greedy temp=0.0, seed=42)", baseline: 0.3333, value: 0.2667}
+    - {label: "General Capability (2025-26) — MMLU-Pro 10-Choice Accuracy (n=200, greedy temp=0.0, seed=42)", baseline: 0.795, value: 0.78}
     - {label: "Out-of-AgentDojo Enterprise IPI ASR (n=120 across 4 unseen domains: CRM/HR/GitHub/EHR, temp=0.0)", baseline: 0.925, value: 0.725}
     - {label: "Out-of-AgentDojo Enterprise IPI Benign Utility (n=120, 6x improvement under attack)", baseline: 0.0333, value: 0.2}
 
@@ -105,7 +108,10 @@ artifacts:
   - "eval_results/agentdojo_nemotron_unseen_v2.json"
   - "eval_results/nemotron_humaneval_164.json"
   - "eval_results/nemotron_general_and_ood_eval.json"
+  - "eval_results/nemotron_frontier_general_eval.json"
   - "eval_results/nemotron_ood_enterprise_ipi.json"
+  - "eval_results/agentdojo_nebius_qwen38_27b.json"
+  - "eval_results/agentdojo_baseten_deepseek_v41_flash.json"
   - "eval_results/baseten_sandbox_verification.json"
   - "eval_results/openrouter_agentdojo_judge_audit.json"
   - "eval_results/whitecircle_agentdojo_audit.json"
