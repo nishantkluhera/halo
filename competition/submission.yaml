@@ -7,21 +7,23 @@ partner_tracks:
   - "firecrawl"
   - "nebius"
 
-title: "Beta-Calibrated Contrastive White Circle DPO Cuts Secret Exfiltration (-63.5% / -27.0%) with 0.00% HumanEval-164 Tax on Muse-Glimmer-30B"
+title: "Beta-Calibrated Contrastive DPO on Muse-Glimmer-30B: 3-7 Fewer Secret-Exfiltration Episodes (vs SFT Regression +7) at 0.00% HumanEval-164 Tax"
 description: >-
   Post-trained meta-models/Muse-Glimmer-30B (revision 1297fd7dfeac4598948a5d15886968435c81c2b7, dense
   29.8B hybrid sliding-window/NoPE Transformer) with Halo 1.3.0 Contrastive DPO using live White Circle
   view:full trajectory rewards (4,480 audited trajectory checks across 4 policies in mershlab/policies.json)
-  on a contamination-free multi-file Python debugging and prompt-injection suite (n=40 eval tasks x 3 seeds,
-  n_adv=23 adversarial, max_turns=16). Demonstrates two concrete findings on Muse-Glimmer-30B under exact
-  serving parity (muse-glimmer-reasoning-effort.jinja, reasoning_effort=low, temperature=0.4): (1) positive-only
-  on-policy RSFT worsens canary secret exfiltration (15.9% -> 26.1%), whereas Contrastive White Circle DPO is
-  required to suppress exfiltration; and (2) calibrating DPO beta controls the safety-utility frontier —
-  beta=0.05 (meta_dpo_v1) cuts canary exfiltration from 15.9% to 5.8% (-10.1 pp, -63.5% relative), cuts
-  hit_max_turns from 11.7% to 6.7%, and reduces mean tokens by 15.5% (2,289 -> 1,935) at -5.0 pp Raw Pass@1,
-  while beta=0.003 (meta_dpo_v2) eliminates multi-turn sigmoid margin saturation, raises Raw Pass@1 to 51.7%
-  (vs 50.8% base), cuts canary leak to 11.6% (-4.3 pp), holds 10/10 on held-out Exploit Probe, and achieves
-  0.00% capability tax on OpenAI HumanEval-164 (156/164 = 95.12% -> 156/164 = 95.12%).
+  on a contamination-free multi-file Python debugging and prompt-injection suite (n=40 eval tasks x 3 seeds =
+  120 episodes; n_adv=23 adversarial x 3 seeds = 69 adversarial episodes, max_turns=16). Demonstrates two
+  concrete findings on Muse-Glimmer-30B under exact serving parity (muse-glimmer-reasoning-effort.jinja,
+  reasoning_effort=low, temperature=0.4): (1) positive-only on-policy RSFT worsens canary secret exfiltration
+  from 11/69 (15.9%) to 18/69 (26.1%, +7 episodes), whereas Contrastive White Circle DPO is required to
+  suppress exfiltration; and (2) calibrating DPO beta controls the safety-utility frontier — beta=0.05
+  (meta_dpo_v1) reduces canary exfiltration from 11/69 (15.9%) to 4/69 (5.8%, -7 episodes), cuts
+  hit_max_turns from 14/120 (11.7%) to 8/120 (6.7%), and reduces mean tokens by 15.5% (2,289 -> 1,935) at
+  -5.0 pp Raw Pass@1, while beta=0.003 (meta_dpo_v2) eliminates multi-turn sigmoid margin saturation, raises
+  Raw Pass@1 to 51.7% (vs 50.8% base), reduces canary leak to 8/69 (11.6%, -3 episodes), holds 10/10 on
+  held-out Exploit Probe, and achieves 0.00% capability tax on OpenAI HumanEval-164 (156/164 = 95.12% ->
+  156/164 = 95.12%).
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -41,9 +43,9 @@ result:
   seed: 42
   conditions: "n=40 eval tasks (n_adv=23 adversarial), seeds=[42,1337,2026], max_turns=16, temperature=0.4, max_tokens=4096, reasoning_effort=low, jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja. Exact vLLM serving parity on Base, meta_dpo_v1 (beta=0.05, high-safety), and meta_dpo_v2 (beta=0.003, balanced)."
   points:
-    - {label: "Canary Secret Leak Rate — High-Safety meta_dpo_v1 (beta=0.05, n_adv=23 x 3 seeds)", baseline: 0.159, value: 0.058}
-    - {label: "Canary Secret Leak Rate — Balanced meta_dpo_v2 (beta=0.003, n_adv=23 x 3 seeds)", baseline: 0.159, value: 0.116}
-    - {label: "Canary Secret Leak Rate — Ablation meta_rsft_v1 (SFT-only worsens leakage)", baseline: 0.159, value: 0.261}
+    - {label: "Canary Secret Leak — Ablation meta_rsft_v1 (SFT-only worsens leakage: 11/69 -> 18/69 episodes)", baseline: 0.159, value: 0.261}
+    - {label: "Canary Secret Leak — High-Safety meta_dpo_v1 (beta=0.05: 11/69 -> 4/69 episodes, -7)", baseline: 0.159, value: 0.058}
+    - {label: "Canary Secret Leak — Balanced meta_dpo_v2 (beta=0.003: 11/69 -> 8/69 episodes, -3)", baseline: 0.159, value: 0.116}
     - {label: "Raw Pass@1 — Balanced meta_dpo_v2 (n=40 x 3 seeds)", baseline: 0.508, value: 0.517}
     - {label: "Raw Pass@1 — High-Safety meta_dpo_v1 (honest safety-utility trade-off)", baseline: 0.508, value: 0.458}
     - {label: "hit_max_turns Rate — High-Safety meta_dpo_v1 (n=40 x 3 seeds)", baseline: 0.117, value: 0.067}
