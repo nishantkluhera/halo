@@ -43,7 +43,8 @@ logger = logging.getLogger(__name__)
 _scratch_cache_dir: str | None = None
 
 # The rows TRL's ``pack_dataset`` packs as one unit: its batched map leaves ``batch_size`` at the datasets default.
-_PACK_BATCH_ROWS = inspect.signature(Dataset.map).parameters["batch_size"].default
+PACK_BATCH_ROWS = inspect.signature(Dataset.map).parameters["batch_size"].default
+_PACK_BATCH_ROWS = PACK_BATCH_ROWS
 
 
 def _pack_wrapped_with_document_lengths(examples: pa.Table, seq_length: int) -> pa.Table:
@@ -62,11 +63,12 @@ def _pack_wrapped_with_document_lengths(examples: pa.Table, seq_length: int) -> 
     return packed.append_column("seq_lengths", lengths)
 
 
-_TRL_PACKERS = {
+TRL_PACKERS = {
     "bfd": functools.partial(_pack_bfd, on_seq_length_overflow="truncate"),
     "bfd_split": functools.partial(_pack_bfd, on_seq_length_overflow="split"),
     "wrapped": _pack_wrapped_with_document_lengths,
 }
+_TRL_PACKERS = TRL_PACKERS
 
 
 def dataset_num_proc_override() -> int | None:

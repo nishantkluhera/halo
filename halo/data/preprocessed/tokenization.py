@@ -2,12 +2,14 @@
 
 import functools
 import logging
+import multiprocessing as mp
+import os
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import torch
 from datasets import Dataset, Features
 from jinja2 import TemplateError
@@ -24,7 +26,13 @@ from halo.data.completion_spans import (
     resolve_span_bounds,
 )
 from halo.data.conversation import TEMPLATE_COLUMN_KNOBS, reject_unsupported_media_parts, resolve_json_value
-from halo.data.pipeline.coordinated_map import coordinated_filter, coordinated_map, resolve_map_num_proc
+from halo.data.pipeline.coordinated_map import (
+    PACK_BATCH_ROWS,
+    TRL_PACKERS,
+    coordinated_filter,
+    coordinated_map,
+    resolve_map_num_proc,
+)
 from halo.data.pipeline.rejected_rows import is_valid_example, report_rejected_rows
 from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_row_processor, text_render_kwargs
 from halo.data.pipeline.vlm_rows import build_vlm_history
@@ -246,21 +254,40 @@ def _build_ones_mask_array(input_ids: pa.ChunkedArray) -> pa.ChunkedArray:
     return pa.chunked_array(mask_chunks, type=pa.list_(pa.int8()))
 
 
-def _encode_text_chunk(
-    backend: Any,
-    raw_texts: list[Any],
-    *,
-    cap: int | None,
-    add_eos: bool,
-    eos_id: int | None,
-) -> tuple[pa.Array | None, int]:
-    """Encode one chunk of raw text rows via Rust ``encode_batch_fast`` (GIL-releasing) into a compact ``int32``
-    Arrow list array, dropping non-string and empty rows inline."""
+# Module-level state shared read-only across Linux COW fork workers (cleared after each pool exits).
+_fork_text_column: pa.ChunkedArray | None = None
+_fork_backend: Any = None
+_fork_cap: int | None = None
+_fork_add_eos: bool = False
+_fork_eos_id: int | None = None
+_fork_packer: Callable | None = None
+_fork_seq_length: int = 0
+
+
+def _table_to_ipc_bytes(table: pa.Table) -> bytes:
+    sink = pa.BufferOutputStream()
+    with pa.ipc.new_stream(sink, table.schema) as writer:
+        writer.write_table(table)
+    return sink.getvalue().to_pybytes()
+
+
+def _ipc_bytes_to_table(data: bytes) -> pa.Table:
+    with pa.ipc.open_stream(pa.py_buffer(data)) as reader:
+        return reader.read_all()
+
+
+def _fork_worker_tokenize_slice(bounds: tuple[int, int]) -> tuple[bytes | None, int]:
+    """Encode (and optionally pack) ``_fork_text_column[start:stop]`` in a forked worker with its own Python GIL."""
+    start, stop = bounds
+    raw_texts = _fork_text_column.slice(start, stop - start).to_pylist()
     valid_texts = [text for text in raw_texts if isinstance(text, str) and text]
     if not valid_texts:
         return None, 0
-    encodings = backend.encode_batch_fast(valid_texts, add_special_tokens=False)
+    encodings = _fork_backend.encode_batch_fast(valid_texts, add_special_tokens=False)
     batch_ids: list[list[int]] = []
+    cap = _fork_cap
+    add_eos = _fork_add_eos
+    eos_id = _fork_eos_id
     for enc in encodings:
         ids = enc.ids
         if cap is not None and len(ids) > cap:
@@ -271,17 +298,33 @@ def _encode_text_chunk(
             batch_ids.append(ids)
     if not batch_ids:
         return None, 0
-    return pa.array(batch_ids, type=pa.list_(pa.int32())), len(batch_ids)
+    arr = pa.array(batch_ids, type=pa.list_(pa.int32()))
+    table = pa.table({"input_ids": arr})
+    if _fork_packer is not None:
+        table = _fork_packer(table, _fork_seq_length)
+    return _table_to_ipc_bytes(table), len(batch_ids)
 
 
-def _tokenize_text_fast(
+def _filter_non_empty_texts(text_column: pa.ChunkedArray) -> pa.ChunkedArray:
+    """Drop null and empty string rows in C++ PyArrow before batch slicing so fused tokenize+pack preserves exact
+    ``_PACK_BATCH_ROWS`` boundaries even when empty rows exist."""
+    if pa.types.is_string(text_column.type) or pa.types.is_large_string(text_column.type):
+        mask = pc.and_(pc.is_valid(text_column), pc.greater(pc.utf8_length(text_column), 0))
+        return pc.filter(text_column, mask)
+    return text_column
+
+
+def _run_fast_text_pipeline(
     dataset: Dataset,
     tokenizer: PreTrainedTokenizer,
     config: PreprocessingConfig,
     split_name: str,
+    *,
+    pack: bool,
 ) -> Dataset:
-    """In-process Rust-batched raw-text tokenization producing compact ``int32`` Arrow lists with inline empty-row
-    filtering, matching :func:`build_text_row_processor` token-for-token."""
+    """In-process or COW-fork 16-GIL Rust-batched raw-text tokenization (and optional fused packing) producing compact
+    ``int32`` Arrow tables, bit-identical to :func:`build_text_row_processor` + :func:`coordinated_pack`."""
+    global _fork_text_column, _fork_backend, _fork_cap, _fork_add_eos, _fork_eos_id, _fork_packer, _fork_seq_length
     backend = tokenizer.backend_tokenizer
     saved_padding = backend.padding
     saved_truncation = backend.truncation
@@ -291,33 +334,51 @@ def _tokenize_text_fast(
     cap = (config.max_length - 1 if add_eos else config.max_length) if truncate else None
 
     original_len = len(dataset)
-    id_chunks: list[pa.Array] = []
+    tables: list[pa.Table] = []
     kept_len = 0
 
     if config.text_field in dataset.column_names and original_len > 0:
-        text_column = dataset.data.column(config.text_field)
+        text_column = _filter_non_empty_texts(dataset.data.column(config.text_field))
+        n_rows = len(text_column)
+        chunk_rows = PACK_BATCH_ROWS if pack else _TEXT_ENCODE_CHUNK_ROWS
+        ranges = [(start, min(start + chunk_rows, n_rows)) for start in range(0, n_rows, chunk_rows)]
         workers = resolve_map_num_proc(config.num_proc)
-        raw_chunks = [
-            text_column.slice(start, _TEXT_ENCODE_CHUNK_ROWS).to_pylist()
-            for start in range(0, original_len, _TEXT_ENCODE_CHUNK_ROWS)
-        ]
-        encode_one = functools.partial(_encode_text_chunk, backend, cap=cap, add_eos=add_eos, eos_id=eos_id)
+        packer = TRL_PACKERS[config.packing_strategy] if pack else None
+
         backend.no_padding()
         backend.no_truncation()
+        _fork_text_column = text_column
+        _fork_backend = backend
+        _fork_cap = cap
+        _fork_add_eos = add_eos
+        _fork_eos_id = eos_id
+        _fork_packer = packer
+        _fork_seq_length = config.max_length
+        # Keep Rust Rayon single-threaded inside forked workers so each process owns 1 pinned core cleanly.
+        prev_parallelism = os.environ.get("TOKENIZERS_PARALLELISM")
+        os.environ["TOKENIZERS_PARALLELISM"] = "false"
         try:
-            if workers > 1 and len(raw_chunks) > 1:
-                with ThreadPoolExecutor(max_workers=min(workers, len(raw_chunks))) as pool:
-                    results = list(pool.map(encode_one, raw_chunks))
+            if workers > 1 and len(ranges) > 1 and hasattr(os, "fork"):
+                ctx = mp.get_context("fork")
+                with ctx.Pool(processes=min(workers, len(ranges))) as pool:
+                    results = pool.map(_fork_worker_tokenize_slice, ranges)
             else:
-                results = [encode_one(chunk) for chunk in raw_chunks]
+                results = [_fork_worker_tokenize_slice(bounds) for bounds in ranges]
         finally:
+            _fork_text_column = None
+            _fork_backend = None
+            _fork_packer = None
+            if prev_parallelism is None:
+                os.environ.pop("TOKENIZERS_PARALLELISM", None)
+            else:
+                os.environ["TOKENIZERS_PARALLELISM"] = prev_parallelism
             if saved_padding is not None:
                 backend.enable_padding(**saved_padding)
             if saved_truncation is not None:
                 backend.enable_truncation(**saved_truncation)
-        for arr, count in results:
-            if arr is not None:
-                id_chunks.append(arr)
+        for payload, count in results:
+            if payload is not None:
+                tables.append(_ipc_bytes_to_table(payload))
                 kept_len += count
 
     if original_len > 0 and kept_len == 0:
@@ -333,12 +394,52 @@ def _tokenize_text_fast(
         f"tokenization of '{split_name}' (rows over max_length={config.max_length})",
     )
 
-    input_ids = pa.chunked_array(id_chunks, type=pa.list_(pa.int32()))
+    if pack:
+        if not tables:
+            raise ValueError(f"Cannot pack the {split_name} split: it has no rows.")
+        return Dataset(pa.concat_tables(tables))
+
+    if tables:
+        input_ids = pa.concat_tables(tables).column("input_ids")
+    else:
+        input_ids = pa.chunked_array([], type=pa.list_(pa.int32()))
     if config.pack_sequences:
         table = pa.table({"input_ids": input_ids})
     else:
         table = pa.table({"input_ids": input_ids, "attention_mask": _build_ones_mask_array(input_ids)})
     return Dataset(table)
+
+
+def supports_fused_text_pack(tokenizer: PreTrainedTokenizer, config: PreprocessingConfig) -> bool:
+    """True when offline raw-text preparation can fuse tokenization and packing in one COW-fork pass."""
+    return (
+        config.pack_sequences
+        and not config.train_on_completions_only
+        and config.packing_strategy in TRL_PACKERS
+        and _supports_fast_text_tokenization(tokenizer, config)
+    )
+
+
+def tokenize_and_pack_text_dataset(
+    dataset: Dataset,
+    tokenizer: PreTrainedTokenizer,
+    config: PreprocessingConfig,
+    split_name: str = "train",
+) -> Dataset:
+    """Fused raw-text tokenization + packing in a single COW-fork pass over ``_PACK_BATCH_ROWS`` batches."""
+    reject_unrendered_reasoning_effort(tokenizer, config.reasoning_effort_field)
+    tokenizer = resolve_tokenizer_backend(tokenizer, config.tokenizer_backend)
+    logger.info(f"Tokenizing and packing {split_name} split ({len(dataset)} examples)...")
+    return _run_fast_text_pipeline(dataset, tokenizer, config, split_name, pack=True)
+
+
+def _tokenize_text_fast(
+    dataset: Dataset,
+    tokenizer: PreTrainedTokenizer,
+    config: PreprocessingConfig,
+    split_name: str,
+) -> Dataset:
+    return _run_fast_text_pipeline(dataset, tokenizer, config, split_name, pack=False)
 
 
 def tokenize_dataset(
