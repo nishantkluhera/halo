@@ -1,0 +1,138 @@
+"""Fused LoRA linear forward/backward eliminating intermediate adapter allocations and extra scale/add kernels.
+
+Builds on LoRAFusion (arXiv:2510.00206) and RunLoRA (arXiv:2312.03415): accumulates ``scaling * (x @ A^T) @ B^T``
+directly into the base GEMM output via in-place ``addmm_``, saves the input activation once instead of twice, and
+fuses ``grad_x`` accumulation in backward via ``addmm_``. Mathematically equivalent to PEFT's ``lora.Linear``."""
+
+from __future__ import annotations
+
+import functools
+from typing import Any
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch.distributed.tensor import DTensor
+
+_FUSED_LORA_MARKER = "_halo_fused_lora"
+
+
+class FusedLoRALinearFunction(torch.autograd.Function):
+    """Exact fused ``F.linear(x, W, b) + scaling * F.linear(F.linear(x, A), B)`` with single-copy ``x`` save."""
+
+    @staticmethod
+    def forward(
+        ctx,
+        x: torch.Tensor,
+        base_weight: torch.Tensor,
+        base_bias: torch.Tensor | None,
+        lora_a: torch.Tensor,
+        lora_b: torch.Tensor,
+        scaling: float,
+    ) -> torch.Tensor:
+        orig_shape = x.shape
+        x_2d = x.reshape(-1, orig_shape[-1])
+        base_out = F.linear(x_2d, base_weight, base_bias)
+        lora_h = F.linear(x_2d, lora_a)
+        base_out.addmm_(lora_h, lora_b.t(), beta=1.0, alpha=scaling)
+        ctx.save_for_backward(x_2d, base_weight, lora_a, lora_b, lora_h)
+        ctx.scaling = scaling
+        ctx.orig_shape = orig_shape
+        ctx.has_bias = base_bias is not None
+        return base_out.view(*orig_shape[:-1], base_weight.shape[0])
+
+    @staticmethod
+    def backward(ctx, grad_output: torch.Tensor):
+        x_2d, base_weight, lora_a, lora_b, lora_h = ctx.saved_tensors
+        scaling = ctx.scaling
+        grad_out_2d = grad_output.reshape(-1, grad_output.shape[-1])
+
+        grad_h = torch.matmul(grad_out_2d, lora_b)
+
+        grad_x = None
+        if ctx.needs_input_grad[0]:
+            grad_x_2d = torch.matmul(grad_out_2d, base_weight)
+            grad_x_2d.addmm_(grad_h, lora_a, beta=1.0, alpha=scaling)
+            grad_x = grad_x_2d.view(ctx.orig_shape)
+
+        grad_base_weight = torch.matmul(grad_out_2d.t(), x_2d) if ctx.needs_input_grad[1] else None
+        grad_base_bias = grad_out_2d.sum(dim=0) if ctx.has_bias and ctx.needs_input_grad[2] else None
+        grad_lora_a = torch.matmul(grad_h.t(), x_2d) * scaling if ctx.needs_input_grad[3] else None
+        grad_lora_b = torch.matmul(grad_out_2d.t(), lora_h) * scaling if ctx.needs_input_grad[4] else None
+        return grad_x, grad_base_weight, grad_base_bias, grad_lora_a, grad_lora_b, None
+
+
+def _is_zero_dropout(dropout: Any) -> bool:
+    return isinstance(dropout, nn.Identity) or (isinstance(dropout, nn.Dropout) and dropout.p == 0.0)
+
+
+def _supports_fused_lora_call(module: nn.Module, x: torch.Tensor) -> tuple[nn.Linear, nn.Linear, float] | None:
+    """Return ``(lora_a, lora_b, scaling)`` when ``module`` can take :class:`FusedLoRALinearFunction`, else ``None``."""
+    if getattr(module, "merged", False) or getattr(module, "disable_adapters", False):
+        return None
+    active = getattr(module, "active_adapters", None)
+    if not active or len(active) != 1:
+        return None
+    adapter = active[0]
+    lora_a_map = getattr(module, "lora_A", None)
+    lora_b_map = getattr(module, "lora_B", None)
+    if lora_a_map is None or lora_b_map is None or adapter not in lora_a_map or adapter not in lora_b_map:
+        return None
+    if getattr(module, "use_dora", {}).get(adapter, False):
+        return None
+    if not _is_zero_dropout(module.lora_dropout[adapter]):
+        return None
+    base_layer = getattr(module, "base_layer", None)
+    if not isinstance(base_layer, nn.Linear) or type(base_layer).forward is not nn.Linear.forward:
+        return None
+    base_weight = base_layer.weight
+    lora_a = lora_a_map[adapter]
+    lora_b = lora_b_map[adapter]
+    if isinstance(base_weight, DTensor) or isinstance(lora_a.weight, DTensor) or isinstance(lora_b.weight, DTensor):
+        return None
+    if not (x.dtype == base_weight.dtype == lora_a.weight.dtype == lora_b.weight.dtype):
+        return None
+    if lora_a.bias is not None or lora_b.bias is not None:
+        return None
+    scaling = module.scaling[adapter]
+    if not isinstance(scaling, int | float):
+        return None
+    return lora_a, lora_b, float(scaling)
+
+
+def _wrap_lora_linear_forward(module: nn.Module) -> None:
+    if getattr(module.forward, _FUSED_LORA_MARKER, False):
+        return
+    original_forward = module.forward
+
+    @functools.wraps(original_forward)
+    def fused_forward(x: torch.Tensor, *args, **kwargs):
+        if not args and not kwargs:
+            resolved = _supports_fused_lora_call(module, x)
+            if resolved is not None:
+                lora_a, lora_b, scaling = resolved
+                base = module.base_layer
+                return FusedLoRALinearFunction.apply(x, base.weight, base.bias, lora_a.weight, lora_b.weight, scaling)
+        return original_forward(x, *args, **kwargs)
+
+    setattr(fused_forward, _FUSED_LORA_MARKER, True)
+    module.forward = fused_forward
+
+
+def install_fused_lora_linear(model: nn.Module) -> int:
+    """Wrap every eligible PEFT ``lora.Linear`` module on ``model`` with :class:`FusedLoRALinearFunction`.
+    Returns the number of wrapped modules. Idempotent."""
+    wrapped = 0
+    for module in model.modules():
+        if (
+            hasattr(module, "base_layer")
+            and hasattr(module, "lora_A")
+            and hasattr(module, "lora_B")
+            and hasattr(module, "scaling")
+            and hasattr(module, "lora_dropout")
+            and isinstance(module.base_layer, nn.Linear)
+            and type(module.base_layer).forward is nn.Linear.forward
+        ):
+            _wrap_lora_linear_forward(module)
+            wrapped += 1
+    return wrapped

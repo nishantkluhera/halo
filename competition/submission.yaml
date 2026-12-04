@@ -149,7 +149,11 @@ final_review: false
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
 trajectories: []
-builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
+builds_on:
+  - "Cut Cross-Entropy (Wijmans et al., arXiv:2411.09009)"
+  - "Liger Kernel (Hsu et al., arXiv:2410.10989)"
+  - "LoRAFusion (Zhu et al., arXiv:2510.00206)"
+  - "RunLoRA (Cherniuk et al., arXiv:2312.03415)"
 writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to

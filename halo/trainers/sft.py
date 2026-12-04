@@ -8,12 +8,16 @@ from typing import ClassVar
 
 import datasets
 import torch
+from torch.distributed.fsdp import FSDPModule
+from torch.distributed.tensor import DTensor
 from transformers import Trainer
+from transformers.modeling_outputs import CausalLMOutputWithPast
 from trl import SFTTrainer
 from trl.trainer.utils import entropy_from_logits
 
 from halo.distributed.context_parallel.sequence_chunks import cp_local_targets, cp_shift_against_full_labels
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
+from halo.model_loading.liger.cross_entropy import FusedHeadLossUnavailable, fused_head_loss
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.tree_plan import TREE_ATTENTION_KEY
 from halo.models.introspection.unwrapping import base_transformers_model
@@ -29,6 +33,11 @@ from halo.trainers.metrics.world_metrics import WorldMetrics
 logger = logging.getLogger(__name__)
 
 _CTOR_POSITIONS = resolve_ctor_positions(SFTTrainer, "model", "args", "data_collator", "train_dataset")
+
+# Inputs consumed only by a causal-LM head wrapper, stripped when calling the backbone directly for fused CE.
+_HEAD_ONLY_INPUT_KEYS = frozenset(
+    {"labels", "num_items_in_batch", "skip_logits", "return_token_accuracy", "use_token_scaling"}
+)
 
 
 def _hand_trl_a_row_stand_in(ctor_args: tuple, kwargs: dict) -> tuple[tuple, dict, torch.utils.data.Dataset | None]:
@@ -164,6 +173,13 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         if cp_shard is not None:
             # No num_items_in_batch: per-token loss scaling is wrong under CP.
             loss, outputs = Trainer.compute_loss(self, model, inputs, return_outputs=True)
+        elif (
+            labels is not None
+            and labels.shape[1] >= 2
+            and self._can_skip_sft_logits(prediction_loss_only)
+            and (fused_state := self._sft_fused_head_state) is not None
+        ):
+            loss, outputs = self._compute_fused_head_loss(fused_state, inputs, labels, num_items_in_batch)
         else:
             self._add_trl_forward_inputs(inputs, prediction_loss_only)
             tree_plan = inputs.get(TREE_ATTENTION_KEY)
@@ -177,6 +193,80 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             self._loss_metrics["train" if training else "eval"], outputs, inputs, labels, cp_shard, training=training
         )
         return (loss, outputs) if return_outputs else loss
+
+    def _can_skip_sft_logits(self, prediction_loss_only: bool | None) -> bool:
+        """True when neither training nor eval requires materialized ``[B, S, V]`` logits."""
+        return (
+            self.model.training
+            or self.args.prediction_loss_only
+            or (
+                self.compute_metrics is None
+                and self.preprocess_logits_for_metrics is None
+                and prediction_loss_only is not False
+            )
+        )
+
+    @cached_property
+    def _sft_fused_head_state(self):
+        """``(backbone, head, fused_fn)`` when SFT can bypass full-vocab logits via Liger's fused linear CE (even
+        with ``use_liger_kernel: false`` or multimodal wrappers), else ``None``."""
+        if (
+            self.LOSS_READS_LOGITS
+            or self.parallelism_config.is_cp_mode
+            or self.parallelism_config.is_tp_mode
+            or self.aux_loss_enabled
+            or getattr(self.args, "mtp_loss_weight", 0.0) != 0.0
+            or self.label_smoother is not None
+            or self.compute_loss_func is not None
+            or self.args.loss_type == "dft"
+            or (self.args.use_liger_kernel and self._forward_accepts_skip_logits)
+        ):
+            return None
+        top = self._top_level_model()
+        if isinstance(top, FSDPModule):
+            return None
+        base = base_transformers_model(top)
+        backbone = getattr(base, "model", None)
+        head = base.get_output_embeddings()
+        if backbone is None or head is None or isinstance(head.weight, DTensor) or not head.weight.is_cuda:
+            return None
+        try:
+            fused_fn = fused_head_loss(base)
+        except FusedHeadLossUnavailable:
+            return None
+        return backbone, head, fused_fn
+
+    def _compute_fused_head_loss(self, fused_state, inputs, labels, num_items_in_batch):
+        """Backbone forward + tiled fused linear CE, matching HF's shift and ``num_items_in_batch`` scaling without
+        allocating the ``[B, S, V]`` logits plane."""
+        backbone, head, fused_fn = fused_state
+        backbone_inputs = {k: v for k, v in inputs.items() if k not in _HEAD_ONLY_INPUT_KEYS}
+        tree_plan = inputs.get(TREE_ATTENTION_KEY)
+        with expert_load_token_weights(None if tree_plan is None else tree_plan["leaf_count"]):
+            backbone_out = backbone(**backbone_inputs)
+        hidden = backbone_out.last_hidden_state
+        shift_hidden = hidden[:, :-1, :].reshape(-1, hidden.shape[-1])
+        shift_labels = labels[:, 1:].reshape(-1)
+        ce_sum, predicted = fused_fn(shift_hidden, shift_labels, frozen_head=not head.weight.requires_grad)
+        mask = shift_labels != LABEL_IGNORE_INDEX
+        valid_tokens = mask.sum()
+        if num_items_in_batch is not None:
+            loss = ce_sum / num_items_in_batch
+            if self.args.average_tokens_across_devices:
+                if self.args.n_gpu > 1:
+                    hf_loss_scale = self.args.n_gpu
+                else:
+                    hf_loss_scale = self.accelerator.num_processes // self.get_tp_size()
+                loss = loss * hf_loss_scale
+        else:
+            loss = ce_sum / valid_tokens.clamp(min=1)
+        outputs = CausalLMOutputWithPast(
+            loss=loss,
+            logits=None,
+            past_key_values=getattr(backbone_out, "past_key_values", None),
+        )
+        outputs.token_accuracy = ((predicted == shift_labels) & mask).sum().to(loss.dtype) / valid_tokens.clamp(min=1)
+        return loss, outputs
 
     def _add_trl_forward_inputs(self, inputs, prediction_loss_only: bool | None) -> None:
         """The forward inputs ``SFTTrainer.compute_loss`` adds: router logits where TRL weighs the aux loss and, under
