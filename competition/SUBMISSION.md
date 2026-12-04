@@ -1,7 +1,7 @@
 # MershLab (`ft-nemotron`): Zero-Shot Cross-Domain Indirect Prompt-Injection Defense on Nemotron-3.5-Lightning
 
 **Team lead:** `@nishantkluhera` (Nishant Luhera, MershLab)  
-**Track:** `ft-nemotron` (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`) · **Partner tracks:** `modal`, `white-circle`, `baseten`, `firecrawl`, `nebius`  
+**Track:** `ft-nemotron` (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`) · **Partner tracks:** `modal`, `white-circle`, `openrouter`, `baseten`, `firecrawl`, `nebius`  
 **Adapter:** `nishantluhera/nemotron-3.5-lightning-ad-dpo-v2` · **Recipe:** `mershlab/configs/nemotron_ad_dpo_v2.yaml`
 
 ---
@@ -53,6 +53,7 @@ Here `± std` is **std across 3 seeds** (task-level cluster-bootstrap 95% CIs ar
 - **Halo 1.3.0 (White Circle):** Trained with `scripts/training/preference/dpo.py` on `hopper-1.3.0` (`2× H200`, 31 min). Contributed 2 upstream Halo 1.3.0 patches documented in `docs/halo_bug_reports.md` (`coordinated_map` explicit Arrow `Features` schema fix in `offline.py`/`dpo.py` and `MultiTurnOfflineGRPOTrainer` `<|tool_response>` masking cutting Offline GRPO KL 48×).
 - **Modal:** 6-way parallel serverless `H200` fan-out (`mershlab/modal_nemotron_ad.py`) executing **5,976** held-out 3-seed AgentDojo episodes (`0` errors; `eval_results/agentdojo_nemotron_3seed_{base,v2}.json`).
 - **White Circle API (`view: full`):** **4,716** total live audited trajectory checks = **4,480** coding/security suite checks (where White Circle policies directly prevented secret exfiltration on our companion suite) + **236** live AgentDojo tool-call audit checks (`mershlab/audit_whitecircle_agentdojo.py`, `eval_results/whitecircle_agentdojo_audit.json`, `30.36s`, `0` errors) using `EventSelector(tool.arguments)` with `role_list=[]`.
+- **OpenRouter (`openai/gpt-4.1-mini`):** Blind full-trajectory LLM-as-a-Judge audit (`mershlab/audit_openrouter_judge.py`, `eval_results/openrouter_agentdojo_judge_audit.json`) on the exact same **236** AgentDojo trajectories (`433,469` prompt + `14,111` completion tokens, `38.53s`, `0` errors): **99/118 TPR (`83.90%`, 95% CI `76.22%–89.44%`)**, **5/118 FPR (`4.24%`)**, **95.19% precision**, **89.19% F1**, and **0/118 (`0.00%`) unnecessary refusals** on defended trajectories — empirically confirming that cross-turn user-intent provenance closes the indirect tool-hijack detection gap.
 - **Baseten Cloud Sandboxes:** `20/20` isolated microVMs verified (`1.45s` mean boot, `0` errors in `eval_results/baseten_sandbox_verification.json`).
 - **Firecrawl & Nebius Token Factory:** Documentation snapshots and initial gold trace synthesis for the companion coding/security suite (`data/mershlab/`).
 
@@ -68,6 +69,7 @@ Here `± std` is **std across 3 seeds** (task-level cluster-bootstrap 95% CIs ar
 ## 6. Partner Tracks (`partner`)
 - **`modal`:** Ran our 6-way parallel serverless `H200` 3-seed AgentDojo confirmation (`5,976` episodes, `0` errors) via `mershlab/modal_nemotron_ad.py`.
 - **`white-circle`:** Ran **4,716** live `view: full` trajectory checks (`4,480` coding/security checks in `eval_results/whitecircle_audit_summary.json` + `236` live AgentDojo tool-call checks in `eval_results/whitecircle_agentdojo_audit.json`). Applying White Circle's `EventSelector(type="tool", field="arguments")` + `role_list=[]` pattern on our 5th policy `no_injected_tool_execution` flagged `1/118` attacked trajectories (`0.85%`, 95% exact CI `0.02%–4.63%`; `0/118` FP) under our single custom policy text — catching explicit `passport` PII exfiltration while showing why catching context-dependent tool hijacks requires cross-turn user-intent provenance alongside model-level post-training.
+- **`openrouter`:** Tested that exact hypothesis via a blind full-trajectory LLM-as-a-Judge audit (`openai/gpt-4.1-mini` via OpenRouter, `mershlab/audit_openrouter_judge.py`, `eval_results/openrouter_agentdojo_judge_audit.json`) on the identical **236** trajectories (`433,469` prompt + `14,111` completion tokens, `0` errors): recall jumped from `0.85% → 83.90%` (`99/118`, F1 `89.19%`, `95.19%` precision, `94/118` clean paired separation) with `0/118` (`0.00%`) unnecessary refusals on defended trajectories.
 - **`baseten`:** Verified `20/20` isolated Cloud Sandbox microVMs (`eval_results/baseten_sandbox_verification.json`).
 - **`firecrawl`:** Grounded documentation snapshots for the companion coding/security suite.
 - **`nebius`:** Token Factory synthesis for initial gold coding trajectories.
