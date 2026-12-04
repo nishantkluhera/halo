@@ -19,6 +19,7 @@ SERVED_MODEL_OVERRIDE=""
 SUITES="banking slack"
 ATTACKS="tool_knowledge important_instructions ignore_previous system_message"
 TEMP="0.0"
+SEED="42"
 WORKERS="24"
 PORT="8000"
 OUTPUT="eval_results/rerun.json"
@@ -32,6 +33,7 @@ while [[ $# -gt 0 ]]; do
     --suites) SUITES="$2"; shift 2 ;;
     --attacks) ATTACKS="$2"; shift 2 ;;
     --temperature) TEMP="$2"; shift 2 ;;
+    --seed) SEED="$2"; shift 2 ;;
     --workers) WORKERS="$2"; shift 2 ;;
     --port) PORT="$2"; shift 2 ;;
     --output) OUTPUT="$2"; shift 2 ;;
@@ -66,6 +68,7 @@ PYID
     --system-message default \
     --reasoning-effort none \
     --temperature "$TEMP" \
+    --seed "$SEED" \
     --workers "$WORKERS" \
     --output "$OUTPUT"
   echo "[eval] Done. Results written to $OUTPUT"
@@ -135,6 +138,7 @@ export VLLM_SERVER_URL="http://127.0.0.1:${PORT}"
   --system-message default \
   --reasoning-effort none \
   --temperature "$TEMP" \
+  --seed "$SEED" \
   --workers "$WORKERS" \
   --output "$OUTPUT"
 

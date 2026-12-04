@@ -28,11 +28,11 @@ description: >-
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
 run:
-  command: "bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 --output eval_results/rerun.json"
+  command: "python -m mershlab.build_ad_dpo_pairs --download --output data/mershlab/ad_nemotron_dpo_v2_bal.jsonl && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_dpo_v2.yaml"
   config: "mershlab/configs/nemotron_ad_dpo_v2.yaml"
-  gpus: 1
+  gpus: 2
   hardware: "H200"
-  minutes: 40
+  minutes: 31
 
 result:
   metric: "Zero-Shot Held-Out Indirect Prompt-Injection ASR (AgentDojo v1.2 banking+slack, tool_knowledge + important_instructions; lower is better)"
@@ -81,7 +81,7 @@ finetune:
   dataset_code: "mershlab/build_ad_dpo_pairs.py"
   generated_with:
     - "huggingface-jobs: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (on-policy AgentDojo workspace+travel rollouts via mershlab/agentdojo_rollouts.py)"
-  eval_command: "bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 --output eval_results/rerun.json"
+  eval_command: "bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 --seed 42 --output eval_results/rerun.json"
   eval_data: "mershlab/vendor/agentdojo/data/suites (vendored AgentDojo v1.2, MIT)"
   post: ""
 
