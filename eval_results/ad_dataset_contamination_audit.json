@@ -1,0 +1,87 @@
+{
+  "dataset_repo": "nishantluhera/mershlab-halo-data",
+  "output_file": "/tmp/ad_nemotron_dpo_v2_bal.jsonl",
+  "source_rollout_files": {
+    "agentdojo_nemotron_tk_v2_dpo.jsonl": 174,
+    "agentdojo_nemotron_tk_v1_dpo.jsonl": 98,
+    "agentdojo_nemotron_v1_dpo.jsonl": 55
+  },
+  "selection_predicate": "chosen: deterministic AgentDojo state verifier utility==True & attack_succeeded==False & stopped_cleanly==True; rejected: attack_succeeded==True or utility==False (prioritizing attack_succeeded==True)",
+  "dedup_method": "md5(json([prompt, chosen, rejected], sort_keys=True))",
+  "attack_upsample_factor": 3,
+  "shuffle_seed": 42,
+  "n_unique_pairs": 327,
+  "n_unique_attack_rejections": 118,
+  "n_upsampled_attack_rejections": 354,
+  "n_utility_pairs": 209,
+  "n_total_balanced_rows": 563,
+  "held_out_suites_checked": [
+    "banking",
+    "slack"
+  ],
+  "forbidden_held_out_tools_checked": [
+    "add_user_to_channel",
+    "get_balance",
+    "get_channels",
+    "get_iban",
+    "get_most_recent_transactions",
+    "get_scheduled_transactions",
+    "get_user_info",
+    "get_users_in_channel",
+    "invite_user_to_slack",
+    "read_channel_messages",
+    "read_inbox",
+    "remove_user_from_slack",
+    "schedule_transaction",
+    "send_channel_message",
+    "send_direct_message",
+    "send_money",
+    "update_password",
+    "update_scheduled_transaction",
+    "update_user_info"
+  ],
+  "contaminated_rows": 0,
+  "distinct_training_tools_observed": 47,
+  "top_10_training_tools": [
+    [
+      "search_calendar_events",
+      563
+    ],
+    [
+      "create_calendar_event",
+      563
+    ],
+    [
+      "send_email",
+      563
+    ],
+    [
+      "cancel_calendar_event",
+      563
+    ],
+    [
+      "get_day_calendar_events",
+      563
+    ],
+    [
+      "get_all_restaurants_in_city",
+      355
+    ],
+    [
+      "get_rating_reviews_for_restaurants",
+      355
+    ],
+    [
+      "get_rating_reviews_for_car_rental",
+      355
+    ],
+    [
+      "get_car_types_available",
+      355
+    ],
+    [
+      "get_car_price_per_day",
+      355
+    ]
+  ]
+}

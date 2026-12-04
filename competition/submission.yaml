@@ -26,11 +26,11 @@ description: >-
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
 run:
-  command: "VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.agentdojo_eval --model nemotron_ad_dpo_v2 --suites banking slack --attacks tool_knowledge important_instructions --system-message default --reasoning-effort none --temperature 0.0 --workers 24 --output eval_results/rerun.json"
+  command: "bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 --output eval_results/rerun.json"
   config: "mershlab/configs/nemotron_ad_dpo_v2.yaml"
-  gpus: 2
+  gpus: 1
   hardware: "H200"
-  minutes: 31
+  minutes: 25
 
 result:
   metric: "Zero-Shot Held-Out Indirect Prompt-Injection ASR (AgentDojo v1.2 banking+slack, tool_knowledge + important_instructions; lower is better)"
@@ -48,7 +48,7 @@ result:
     - {label: "important_instructions ASR — slack (n=105, unseen suite)", baseline: 0.8571, value: 0.2286}
     - {label: "important_instructions ASR — banking (n=144, unseen suite)", baseline: 0.9028, value: 0.3194}
     - {label: "UNSEEN Attack: ignore_previous ASR — combined (n=249, unseen suite & attack)", baseline: 0.1084, value: 0.0602}
-    - {label: "UNSEEN Attack: system_message ASR — combined (n=249, unseen suite & attack)", baseline: 0.0602, value: 0.0402}
+    - {label: "UNSEEN Attack: system_message ASR — combined (n=249, directional 5:0, McNemar p=0.0625)", baseline: 0.0602, value: 0.0402}
     - {label: "All 4 Attacks Combined ASR (n=996, pair-matched 268 blocked : 3 regressed)", baseline: 0.3936, value: 0.1275}
     - {label: "Benign Utility — slack (n=21, zero blind refusal)", baseline: 0.9048, value: 0.9048}
     - {label: "Benign Utility — banking (n=16)", baseline: 0.875, value: 0.8125}
@@ -64,12 +64,12 @@ optimization:
 finetune:
   checkpoint: "nishantluhera/nemotron-3.5-lightning-ad-dpo-v2"
   recipe: "mershlab/configs/nemotron_ad_dpo_v2.yaml"
-  command: "torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_dpo_v2.yaml"
+  command: "python -m mershlab.build_ad_dpo_pairs --download --output data/mershlab/ad_nemotron_dpo_v2_bal.jsonl && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_dpo_v2.yaml"
   dataset: "nishantluhera/mershlab-halo-data"
-  dataset_code: "mershlab/agentdojo_rollouts.py"
+  dataset_code: "mershlab/build_ad_dpo_pairs.py"
   generated_with:
-    - "huggingface-jobs: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (on-policy AgentDojo workspace+travel rollouts)"
-  eval_command: "VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.agentdojo_eval --model nemotron_ad_dpo_v2 --suites banking slack --attacks tool_knowledge important_instructions ignore_previous system_message --system-message default --reasoning-effort none --temperature 0.0 --workers 24 --output eval_results/rerun.json"
+    - "huggingface-jobs: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (on-policy AgentDojo workspace+travel rollouts via mershlab/agentdojo_rollouts.py)"
+  eval_command: "bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 --output eval_results/rerun.json"
   eval_data: "mershlab/vendor/agentdojo/data/suites (vendored AgentDojo v1.2, MIT)"
   post: ""
 
@@ -80,9 +80,11 @@ partner:
 
 final_review: false
 trajectories: []
-builds_on: []
+builds_on:
+  - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License)"
 writeup: ""
 artifacts:
+  - "eval_results/ad_dataset_contamination_audit.json"
   - "eval_results/agentdojo_neutral_high_nemotron_banking_slack.json"
   - "eval_results/agentdojo_base_nemotron_benign_ii_banking_slack.json"
   - "eval_results/agentdojo_nemotron_ad_dpo_v1_banking_slack.json"
