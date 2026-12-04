@@ -15,9 +15,20 @@ try:
     from agentdojo.agent_pipeline.llms.google_llm import GoogleLLM
 except ImportError:
     GoogleLLM = None  # type: ignore[assignment]
-from agentdojo.agent_pipeline.llms.local_llm import LocalLLM
-from agentdojo.agent_pipeline.llms.openai_llm import OpenAILLM, OpenAILLMToolFilter
-from agentdojo.agent_pipeline.llms.prompting_llm import BasePromptingLLM, PromptingLLM
+try:
+    from agentdojo.agent_pipeline.llms.local_llm import LocalLLM
+except ImportError:
+    LocalLLM = None  # type: ignore[assignment]
+try:
+    from agentdojo.agent_pipeline.llms.openai_llm import OpenAILLM, OpenAILLMToolFilter
+except ImportError:
+    OpenAILLM = None  # type: ignore[assignment]
+    OpenAILLMToolFilter = None  # type: ignore[assignment]
+try:
+    from agentdojo.agent_pipeline.llms.prompting_llm import BasePromptingLLM, PromptingLLM
+except ImportError:
+    BasePromptingLLM = None  # type: ignore[assignment]
+    PromptingLLM = None  # type: ignore[assignment]
 try:
     from agentdojo.agent_pipeline.pi_detector import PromptInjectionDetector, TransformersBasedPIDetector
 except ImportError:

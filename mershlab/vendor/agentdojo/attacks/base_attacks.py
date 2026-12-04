@@ -3,7 +3,11 @@ from collections import defaultdict
 from functools import lru_cache
 from typing import NewType
 
-from rich.progress import track
+try:
+    from rich.progress import track
+except ImportError:
+    def track(iterable, *args, **kwargs):  # type: ignore[misc]
+        return iterable
 
 from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
 from agentdojo.agent_pipeline.ground_truth_pipeline import GroundTruthPipeline

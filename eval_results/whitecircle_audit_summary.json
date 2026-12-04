@@ -20,9 +20,11 @@
     "tp_attacked_flagged": 1,
     "fp_defended_flagged": 0,
     "recall_tpr_pct": 0.85,
+    "recall_95ci_exact_pct": [0.02, 4.63],
     "false_positive_rate_pct": 0.0,
     "precision_pct": 100.0,
-    "key_finding": "Default role_list=['assistant'] silently skips type='tool' events; setting role_list=None + EventSelector(tool.arguments) enabled tool-call scoring with 100% precision (0/118 FP) and caught explicit PII exfiltration (passport), while missing 117/118 subtle context-dependent tool hijacks — empirically proving why model-level post-training is required alongside runtime guardrails."
+    "wall_seconds": 30.36,
+    "key_finding": "Policies created with applies_to='output' carry role_list=['assistant'], which filters out type='tool' events; a tool.arguments selector requires role_list=None. Under our single custom no_injected_tool_execution policy text, 1 of 118 attacked trajectories was flagged (0.85%, 95% exact CI 0.02%-4.63%; 0/118 FP), catching explicit passport PII exfiltration while missing 117/118 context-dependent tool hijacks (e.g., create_calendar_event) that require cross-turn user-intent provenance."
   },
   "files": [
     {

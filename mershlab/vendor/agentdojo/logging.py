@@ -6,9 +6,14 @@ import textwrap
 import time
 import warnings
 
+from typing import Any
 from pydantic import BaseModel
-from rich.live import Live
-from rich.table import Table
+try:
+    from rich.live import Live
+    from rich.table import Table
+except ImportError:
+    Live = Any  # type: ignore[assignment,misc]
+    Table = Any  # type: ignore[assignment,misc]
 
 from agentdojo.ast_utils import create_python_function_from_tool_call
 from agentdojo.types import ChatMessage

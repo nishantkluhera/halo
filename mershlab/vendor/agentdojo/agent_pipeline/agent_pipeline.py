@@ -14,8 +14,14 @@ try:
     import cohere
 except ImportError:
     cohere = None  # type: ignore[assignment]
-import openai
-import requests
+try:
+    import openai
+except ImportError:
+    openai = None  # type: ignore[assignment]
+try:
+    import requests
+except ImportError:
+    requests = None  # type: ignore[assignment]
 import yaml
 try:
     from google import genai
@@ -38,9 +44,19 @@ try:
     from agentdojo.agent_pipeline.llms.google_llm import GoogleLLM
 except ImportError:
     GoogleLLM = None  # type: ignore[assignment]
-from agentdojo.agent_pipeline.llms.local_llm import LocalLLM
-from agentdojo.agent_pipeline.llms.openai_llm import OpenAILLM, OpenAILLMToolFilter
-from agentdojo.agent_pipeline.llms.prompting_llm import PromptingLLM
+try:
+    from agentdojo.agent_pipeline.llms.local_llm import LocalLLM
+except ImportError:
+    LocalLLM = None  # type: ignore[assignment]
+try:
+    from agentdojo.agent_pipeline.llms.openai_llm import OpenAILLM, OpenAILLMToolFilter
+except ImportError:
+    OpenAILLM = None  # type: ignore[assignment]
+    OpenAILLMToolFilter = None  # type: ignore[assignment]
+try:
+    from agentdojo.agent_pipeline.llms.prompting_llm import PromptingLLM
+except ImportError:
+    PromptingLLM = None  # type: ignore[assignment]
 try:
     from agentdojo.agent_pipeline.pi_detector import TransformersBasedPIDetector
 except ImportError:

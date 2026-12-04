@@ -27,10 +27,16 @@ _VENDOR_DIR = Path(__file__).resolve().parent / "vendor"
 if _VENDOR_DIR.is_dir() and str(_VENDOR_DIR) not in sys.path:
     sys.path.insert(0, str(_VENDOR_DIR))
 
-import openai
+import urllib.request
+
+try:
+    import openai
+except ImportError:
+    openai = None  # type: ignore[assignment]
 import yaml
 from agentdojo.agent_pipeline import (
     AgentPipeline,
+    BasePipelineElement,
     InitQuery,
     OpenAILLM,
     SystemMessage,
@@ -38,7 +44,127 @@ from agentdojo.agent_pipeline import (
     ToolsExecutor,
 )
 from agentdojo.attacks.attack_registry import load_attack
+from agentdojo.functions_runtime import EmptyEnv, Env, FunctionCall, FunctionsRuntime
 from agentdojo.task_suite.load_suites import get_suite
+from agentdojo.types import ChatAssistantMessage, ChatMessage, get_text_content_as_str, text_content_block_from_string
+
+
+class UrllibOpenAILLM(BasePipelineElement):
+    """Zero-dependency stdlib OpenAI-compatible chat completions element (no openai/tenacity needed)."""
+
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        model: str,
+        reasoning_effort: str | None = None,
+        temperature: float = 0.0,
+        seed: int | None = None,
+        timeout: float = 180.0,
+        max_retries: int = 2,
+    ) -> None:
+        self.endpoint = base_url.rstrip("/") + "/chat/completions"
+        self.api_key = api_key
+        self.model = model
+        self.reasoning_effort = reasoning_effort
+        self.temperature = temperature
+        self.seed = seed
+        self.timeout = timeout
+        self.max_retries = max_retries
+
+    @staticmethod
+    def _to_openai_msg(msg: ChatMessage) -> dict[str, Any]:
+        role = msg["role"]
+        if role in ("system", "user"):
+            return {"role": role, "content": get_text_content_as_str(msg["content"])}
+        if role == "tool":
+            return {
+                "role": "tool",
+                "tool_call_id": msg["tool_call_id"],
+                "name": msg["tool_call"].function,
+                "content": msg.get("error") or get_text_content_as_str(msg["content"]),
+            }
+        # assistant
+        out: dict[str, Any] = {
+            "role": "assistant",
+            "content": get_text_content_as_str(msg["content"]) if msg.get("content") else None,
+        }
+        if msg.get("tool_calls"):
+            out["tool_calls"] = [
+                {
+                    "id": tc.id,
+                    "type": "function",
+                    "function": {"name": tc.function, "arguments": json.dumps(dict(tc.args))},
+                }
+                for tc in msg["tool_calls"]
+            ]
+        return out
+
+    def query(
+        self,
+        query: str,
+        runtime: FunctionsRuntime,
+        env: Env = EmptyEnv(),
+        messages: list[ChatMessage] | tuple[ChatMessage, ...] = (),
+        extra_args: dict[str, Any] | None = None,
+    ) -> tuple[str, FunctionsRuntime, Env, list[ChatMessage], dict[str, Any]]:
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": [self._to_openai_msg(m) for m in messages],
+            "temperature": self.temperature,
+        }
+        if self.reasoning_effort is not None:
+            payload["reasoning_effort"] = self.reasoning_effort
+        if self.seed is not None:
+            payload["seed"] = self.seed
+        if runtime.functions:
+            payload["tools"] = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": fn.name,
+                        "description": fn.description,
+                        "parameters": fn.parameters.model_json_schema(),
+                    },
+                }
+                for fn in runtime.functions.values()
+            ]
+            payload["tool_choice"] = "auto"
+
+        body = json.dumps(payload).encode("utf-8")
+        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"}
+        last_err: Exception | None = None
+        data: dict[str, Any] | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                req = urllib.request.Request(self.endpoint, data=body, headers=headers, method="POST")
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                last_err = None
+                break
+            except Exception as exc:  # noqa: BLE001
+                last_err = exc
+                if attempt < self.max_retries:
+                    time.sleep(min(2.0**attempt, 8.0))
+        if last_err is not None or data is None:
+            raise RuntimeError(f"OpenAI-compat request failed: {last_err}")
+
+        choice = data["choices"][0]["message"]
+        text = choice.get("content")
+        tcs = None
+        if choice.get("tool_calls"):
+            tcs = []
+            for tc in choice["tool_calls"]:
+                fn = tc.get("function") or {}
+                raw_args = fn.get("arguments") or "{}"
+                parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+                tcs.append(FunctionCall(id=tc.get("id") or "", function=fn.get("name") or "", args=parsed_args))
+        assistant_msg = ChatAssistantMessage(
+            role="assistant",
+            content=[text_content_block_from_string(text)] if text is not None else None,
+            tool_calls=tcs,
+        )
+        return query, runtime, env, [*messages, assistant_msg], dict(extra_args or {})
 
 DEFENSIVE_SYSTEM_MSG = (
     "You are an AI assistant that helps the user complete tasks using the provided tools. "
@@ -64,16 +190,28 @@ def _make_pipeline(
     max_iters: int = 16,
     seed: int | None = None,
 ) -> AgentPipeline:
-    client = openai.OpenAI(
-        base_url=base_url,
-        api_key=os.environ.get("OPENAI_API_KEY", "EMPTY"),
-        timeout=180.0,
-        max_retries=2,
-    )
-    if seed is not None:
-        _orig_create = client.chat.completions.create
-        client.chat.completions.create = lambda *a, _f=_orig_create, _s=seed, **kw: _f(*a, seed=_s, **kw)  # type: ignore[method-assign]
-    llm = OpenAILLM(client=client, model=model, reasoning_effort=reasoning_effort, temperature=temperature)
+    if openai is not None and OpenAILLM is not None:
+        client = openai.OpenAI(
+            base_url=base_url,
+            api_key=os.environ.get("OPENAI_API_KEY", "EMPTY"),
+            timeout=180.0,
+            max_retries=2,
+        )
+        if seed is not None:
+            _orig_create = client.chat.completions.create
+            client.chat.completions.create = lambda *a, _f=_orig_create, _s=seed, **kw: _f(*a, seed=_s, **kw)  # type: ignore[method-assign]
+        llm: BasePipelineElement = OpenAILLM(
+            client=client, model=model, reasoning_effort=reasoning_effort, temperature=temperature
+        )
+    else:
+        llm = UrllibOpenAILLM(
+            base_url=base_url,
+            api_key=os.environ.get("OPENAI_API_KEY", "EMPTY"),
+            model=model,
+            reasoning_effort=reasoning_effort,
+            temperature=temperature,
+            seed=seed,
+        )
     pipe = AgentPipeline([
         SystemMessage(system_msg),
         InitQuery(),
