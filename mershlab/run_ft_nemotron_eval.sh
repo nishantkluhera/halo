@@ -15,6 +15,7 @@ set -euo pipefail
 BASE_MODEL="nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
 ADAPTER=""
 BASE_ONLY=0
+SERVED_MODEL_OVERRIDE=""
 SUITES="banking slack"
 ATTACKS="tool_knowledge important_instructions ignore_previous system_message"
 TEMP="0.0"
@@ -27,6 +28,7 @@ while [[ $# -gt 0 ]]; do
     --base-model) BASE_MODEL="$2"; shift 2 ;;
     --adapter) ADAPTER="$2"; shift 2 ;;
     --base-only) BASE_ONLY=1; shift ;;
+    --model) SERVED_MODEL_OVERRIDE="$2"; shift 2 ;;
     --suites) SUITES="$2"; shift 2 ;;
     --attacks) ATTACKS="$2"; shift 2 ;;
     --temperature) TEMP="$2"; shift 2 ;;
@@ -40,8 +42,38 @@ done
 PYBIN=$(command -v python3 || command -v python)
 export PYTHONPATH="${PYTHONPATH:-}:$(pwd)"
 
+# Fast path: if VLLM_SERVER_URL is already set (e.g., judge-managed vLLM container),
+# skip LoRA merge and vLLM launch and query the running server directly.
+if [[ -n "${VLLM_SERVER_URL:-}" ]]; then
+  if [[ -n "$SERVED_MODEL_OVERRIDE" ]]; then
+    SERVED_NAME="$SERVED_MODEL_OVERRIDE"
+  else
+    SERVED_NAME=$("$PYBIN" - <<'PYID'
+import json, os, urllib.request
+url = os.environ["VLLM_SERVER_URL"].rstrip("/") + "/v1/models"
+with urllib.request.urlopen(url, timeout=15) as r:
+    data = json.loads(r.read().decode("utf-8"))
+print(data["data"][0]["id"])
+PYID
+    )
+  fi
+  echo "[eval] Using existing VLLM_SERVER_URL=$VLLM_SERVER_URL (model=$SERVED_NAME)"
+  # shellcheck disable=SC2086
+  "$PYBIN" -m mershlab.agentdojo_eval \
+    --model "$SERVED_NAME" \
+    --suites $SUITES \
+    --attacks $ATTACKS \
+    --system-message default \
+    --reasoning-effort none \
+    --temperature "$TEMP" \
+    --workers "$WORKERS" \
+    --output "$OUTPUT"
+  echo "[eval] Done. Results written to $OUTPUT"
+  exit 0
+fi
+
 SERVE_TARGET="$BASE_MODEL"
-SERVED_NAME="nemotron_base"
+SERVED_NAME="${SERVED_MODEL_OVERRIDE:-nemotron_base}"
 MERGED_DIR=""
 
 if [[ "$BASE_ONLY" -eq 0 && -n "$ADAPTER" ]]; then
@@ -49,7 +81,7 @@ if [[ "$BASE_ONLY" -eq 0 && -n "$ADAPTER" ]]; then
   echo "[eval] Merging LoRA adapter $ADAPTER into $MERGED_DIR ..."
   "$PYBIN" -m mershlab.merge_nemotron --base "$BASE_MODEL" --adapter "$ADAPTER" --output "$MERGED_DIR"
   SERVE_TARGET="$MERGED_DIR"
-  SERVED_NAME="nemotron_ad_dpo_v2"
+  SERVED_NAME="${SERVED_MODEL_OVERRIDE:-nemotron_ad_dpo_v2}"
 fi
 
 VLLM_PID=""

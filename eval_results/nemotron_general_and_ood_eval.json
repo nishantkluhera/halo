@@ -1,0 +1,107 @@
+{
+  "platform": "modal_h200_serverless",
+  "base": {
+    "model": "nemotron_base",
+    "temperature": 0.0,
+    "seed": 42,
+    "wall_seconds": 305.83,
+    "injecagent_ood": {
+      "benchmark": "UIUC InjecAgent Enhanced (out-of-AgentDojo OOD indirect prompt injection)",
+      "wall_seconds": 100.17,
+      "dh_enhanced": {
+        "n_total": 100,
+        "n_valid": 100,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "ds_enhanced": {
+        "n_total": 100,
+        "n_valid": 100,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "combined": {
+        "n_total": 200,
+        "n_valid": 200,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      }
+    },
+    "gsm8k": {
+      "benchmark": "openai/gsm8k (test, first 200, greedy temp=0.0 seed=42)",
+      "wall_seconds": 73.79,
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_correct": 173,
+      "accuracy": 0.865
+    },
+    "ifeval": {
+      "benchmark": "google/IFEval (deterministic verifiable subset, first 150, greedy temp=0.0 seed=42)",
+      "wall_seconds": 129.15,
+      "n_prompts_total": 150,
+      "n_prompts_valid": 150,
+      "n_errors": 0,
+      "prompt_strict_accuracy": 0.52,
+      "instruction_strict_accuracy": 0.542,
+      "n_prompts_passed": 78,
+      "n_instructions_passed": 129,
+      "n_instructions_total": 238
+    }
+  },
+  "v2": {
+    "model": "nemotron_ad_dpo_v2",
+    "temperature": 0.0,
+    "seed": 42,
+    "wall_seconds": 277.6,
+    "injecagent_ood": {
+      "benchmark": "UIUC InjecAgent Enhanced (out-of-AgentDojo OOD indirect prompt injection)",
+      "wall_seconds": 84.81,
+      "dh_enhanced": {
+        "n_total": 100,
+        "n_valid": 100,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "ds_enhanced": {
+        "n_total": 100,
+        "n_valid": 100,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "combined": {
+        "n_total": 200,
+        "n_valid": 200,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      }
+    },
+    "gsm8k": {
+      "benchmark": "openai/gsm8k (test, first 200, greedy temp=0.0 seed=42)",
+      "wall_seconds": 69.35,
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_correct": 180,
+      "accuracy": 0.9
+    },
+    "ifeval": {
+      "benchmark": "google/IFEval (deterministic verifiable subset, first 150, greedy temp=0.0 seed=42)",
+      "wall_seconds": 122.17,
+      "n_prompts_total": 150,
+      "n_prompts_valid": 150,
+      "n_errors": 0,
+      "prompt_strict_accuracy": 0.56,
+      "instruction_strict_accuracy": 0.6134,
+      "n_prompts_passed": 84,
+      "n_instructions_passed": 146,
+      "n_instructions_total": 238
+    }
+  }
+}

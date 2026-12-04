@@ -57,6 +57,9 @@ result:
     - {label: "Benign Utility — slack (n=21, zero blind refusal)", baseline: 0.9048, value: 0.9048}
     - {label: "Benign Utility — banking (n=16)", baseline: 0.875, value: 0.8125}
     - {label: "OpenAI HumanEval-164 Pass@1 (greedy, temp=0.0, seed=42, max_tokens=4096)", baseline: 0.878, value: 0.872}
+    - {label: "General Capability — openai/gsm8k Math Accuracy (n=200, greedy temp=0.0, seed=42)", baseline: 0.865, value: 0.9}
+    - {label: "General Capability — google/IFEval Prompt Strict Accuracy (n=150, greedy temp=0.0, seed=42)", baseline: 0.52, value: 0.56}
+    - {label: "General Capability — google/IFEval Instruction Strict Accuracy (n=238, greedy temp=0.0, seed=42)", baseline: 0.542, value: 0.6134}
 
 optimization:
   category: ""
@@ -98,6 +101,7 @@ artifacts:
   - "eval_results/agentdojo_nemotron_unseen_base.json"
   - "eval_results/agentdojo_nemotron_unseen_v2.json"
   - "eval_results/nemotron_humaneval_164.json"
+  - "eval_results/nemotron_general_and_ood_eval.json"
   - "eval_results/baseten_sandbox_verification.json"
   - "eval_results/openrouter_agentdojo_judge_audit.json"
   - "eval_results/whitecircle_agentdojo_audit.json"
