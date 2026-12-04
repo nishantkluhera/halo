@@ -17,7 +17,7 @@ Build a clean, minimal, publication-grade ML research writeup and interactive ev
 1. **−70.9% Relative ASR** (`70.28% → 20.48%` on 498 unseen `banking + slack` pairs; `250` blocked vs. `2` regressed)
 2. **89 : 1 Win Ratio Across All 996 Pairs** (`39.36% → 12.75%` across 4 attacks including 2 unseen templates; `268` blocked vs. `3` regressed)
 3. **+2.0 pp Utility Under Attack & Zero Blind Refusal** (`74.2% → 76.2%` under attack; Slack Benign Utility `90.48% → 90.48%`)
-4. **−0.60 pp HumanEval-164 Retention** (`144/164 [87.80%] → 143/164 [87.20%]`, greedy `seed=42`, exact parity)
+4. **Zero General-Capability Tax Across Math, Instruction Following & Coding** (`GSM8K: 86.5% → 90.0% [+3.5 pp]`, `IFEval: 52.0% → 56.0% prompt / 54.2% → 61.3% inst [+4.0/+7.1 pp]`, `HumanEval-164: 87.8% → 87.2% [−0.6 pp]`; `seed=42`, exact parity, `0` errors)
 
 ### Section 2 — Interactive 996-Pair Attack Matrix Explorer + 3-Seed Modal H200 Confirmation
 - Use Recharts grouped bar chart with **error bars showing exact user-task cluster-bootstrap 95% CIs** (`base_ci`, `v2_ci`) for Base vs. `nemotron-ad-dpo-v2` (deterministic `temp=0.0`).

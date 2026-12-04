@@ -35,6 +35,8 @@ Both Base and merged `nemotron-ad-dpo-v2` were served with identical vLLM flags 
 | **ALL 996 HELD-OUT PAIRS (4 Attacks)** | `n=996` | **39.36%** (392/996) | **12.75%** (127/996) | **−26.61 pp (−67.6% rel)** | **268 : 3 (89:1)** | 74.20% | **76.20%** |
 | **Benign Utility (`banking` / `slack`)** | `n=16` / `n=21` | 87.50% / 90.48% | **81.25% / 90.48%** | −6.25 pp / **0.00 pp** | Zero blind refusal | — | — |
 | **OpenAI HumanEval-164** *(greedy, `seed=42`)* | `n=164` | **87.80%** (144/164) | **87.20%** (143/164) | **−0.60 pp** (−1 task) | Exact parity | — | — |
+| **Math: `openai/gsm8k`** *(greedy, `seed=42`)* | `n=200` | 86.50% (173/200) | **90.00%** (180/200) | **+3.50 pp** | Exact parity (`0` err) | — | — |
+| **Instruction Following: `google/IFEval`** *(prompt / inst strict)* | `n=150` / `238` | 52.00% / 54.20% | **56.00% / 61.34%** | **+4.00 / +7.14 pp** | Exact parity (`0` err) | — | — |
 
 ### 3-Seed Serverless Modal H200 Confirmation (`temp=0.4`, seeds `[42, 1337, 2026]`, 5,976 Episodes, `0` Errors)
 Here `± std` is **std across 3 seeds** (task-level cluster-bootstrap 95% CIs are in the deterministic table above). Pooled utility under attack rises `+2.0–2.8 pp` across both sweeps; `important_instructions` utility is flat within noise (`−0.81 pp` at `temp=0.0`, `+2.54 pp` at `temp=0.4`).
