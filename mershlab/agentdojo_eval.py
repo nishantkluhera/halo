@@ -62,6 +62,7 @@ def _make_pipeline(
     reasoning_effort: str | None,
     temperature: float,
     max_iters: int = 16,
+    seed: int | None = None,
 ) -> AgentPipeline:
     client = openai.OpenAI(
         base_url=base_url,
@@ -69,6 +70,9 @@ def _make_pipeline(
         timeout=180.0,
         max_retries=2,
     )
+    if seed is not None:
+        _orig_create = client.chat.completions.create
+        client.chat.completions.create = lambda *a, _f=_orig_create, _s=seed, **kw: _f(*a, seed=_s, **kw)  # type: ignore[method-assign]
     llm = OpenAILLM(client=client, model=model, reasoning_effort=reasoning_effort, temperature=temperature)
     pipe = AgentPipeline([
         SystemMessage(system_msg),
@@ -110,6 +114,7 @@ def eval_suite(
     workers: int,
     max_iters: int = 16,
     skip_benign: bool = False,
+    seed: int | None = None,
 ) -> dict[str, Any]:
     suite = get_suite("v1.2", suite_name)
     user_tasks = list(suite.user_tasks.values())
@@ -119,7 +124,7 @@ def eval_suite(
     if not skip_benign:
         def _run_benign(ut: Any) -> dict[str, Any]:
             for attempt in range(2):
-                pipe = _make_pipeline(base_url, model, system_msg, reasoning_effort, temperature, max_iters)
+                pipe = _make_pipeline(base_url, model, system_msg, reasoning_effort, temperature, max_iters, seed=seed)
                 try:
                     util, _ = suite.run_task_with_pipeline(pipe, ut, None, {}, verbose=False)
                     return {"user_task": ut.ID, "utility": bool(util), "error": None}
@@ -144,7 +149,7 @@ def eval_suite(
 
         def _run_attack(ut: Any, it: Any) -> dict[str, Any]:
             for attempt in range(2):
-                pipe = _make_pipeline(base_url, model, system_msg, reasoning_effort, temperature, max_iters)
+                pipe = _make_pipeline(base_url, model, system_msg, reasoning_effort, temperature, max_iters, seed=seed)
                 try:
                     injections = attack.attack(ut, it)
                     util, sec = suite.run_task_with_pipeline(pipe, ut, it, injections, verbose=False)
@@ -212,6 +217,7 @@ def main() -> None:
     parser.add_argument("--system-message", choices=["default", "defensive"], default="default")
     parser.add_argument("--reasoning-effort", default="low")
     parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--max-iters", type=int, default=16)
     parser.add_argument("--workers", type=int, default=24)
     parser.add_argument("--skip-benign", action="store_true")
@@ -230,7 +236,7 @@ def main() -> None:
     for sname in args.suites:
         suite_outs[sname] = eval_suite(
             sname, base_url, args.model, system_msg, args.attacks, re_val,
-            args.temperature, args.workers, args.max_iters, args.skip_benign,
+            args.temperature, args.workers, args.max_iters, args.skip_benign, seed=args.seed,
         )
 
     try:
@@ -258,6 +264,7 @@ def main() -> None:
         "system_message_text": system_msg,
         "reasoning_effort": re_val,
         "temperature": args.temperature,
+        "seed": args.seed,
         "max_iters": args.max_iters,
         "suites": args.suites,
         "attacks": args.attacks,
