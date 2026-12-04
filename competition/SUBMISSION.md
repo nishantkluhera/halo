@@ -9,34 +9,35 @@ update this file in the same commit as the manifest, and state no number here th
 - Model: `Qwen/Qwen3-4B-Instruct-2507`
 - Category (optimization tracks): `data-processing`
 - Reference row (optimization tracks): `qwen3-4b-data-processing-cpu16`
-- Best-use tracks: none
+- Best-use tracks: `modal`
 - Team lead: `@nishantkluhera`
 - Branch of the public fork that holds the final code: `opt-hf-data`
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+In `halo/data/sources/loading.py`, local `.parquet` files are now read directly into memory via `pyarrow.parquet.read_table`, eliminating the cold `HF_DATASETS_CACHE` Arrow disk rewrite. In `halo/data/preprocessed/tokenization.py` and `halo/data/preprocessed/preparation.py`, raw-text offline preparation with fast HuggingFace tokenizers replaces unbatched 100k-row `datasets.map` calls, the redundant second full-corpus `_drop_rejected_rows` filter pass, and intermediate scratch Arrow disk writes with a single Linux COW-fork 16-GIL Rust-batched `encode_batch_fast` + exact 1,000-row-batch TRL BFD packing pass emitting compact `int32` Arrow lists. The optimization is universal across all model families with fast HF tokenizers and produces bit-identical `batch_digests`.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+- **Headline:** `2,619.9` → **`4,962.3` rows/s** (**`1.894×` / `+89.41%`** speedup) on `qwen3-4b-data-processing-cpu16` (`Qwen/Qwen3-4B-Instruct-2507`, 100,000 FineWeb-Edu rows, CPU only, 16 pinned CPUs, 1 warm-up + 3 interleaved repeats per side, `base_commit` `db5cca3f2f529557a50dc9c76d116469dfbbdb32`).
+- **Checks passed on every repeat:** `inputs`, `batch_digests`, `cold_launches`, `whole_launch`.
+- **Measured point:** `whole sample`: baseline `2,619.9` rows/s, value `4,962.3` rows/s.
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python scripts/benchmarks/reference/compare.py measure qwen3-4b-data-processing-cpu16
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+CPU only (16 pinned CPUs; `run.gpus: 1` per manifest rules for preparation rows), ~2 minutes including sample fetch.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+Nothing (pure PyArrow + HuggingFace `tokenizers` + Halo's existing TRL BFD packer).
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Applies to `mode: text` offline preparation with fast HF tokenizers (`backend_tokenizer.encode_batch_fast`) and `split_special_tokens=False`; chat-template, VLM, and slow/custom tokenizers stay on the existing `coordinated_map` path. Measured on a 16-vCPU Modal container (`run.hardware` left empty until verified on a listed GPU host).
 
 ## Acknowledgment
 
