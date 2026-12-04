@@ -28,7 +28,7 @@ description: >-
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
 run:
-  command: "VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.eval_endpoint --model meta_dpo_v2 --reasoning-effort low --output eval_results/rerun_meta.json"
+  command: "torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/meta_dpo_v2.yaml"
   config: "mershlab/configs/meta_dpo_v2.yaml"
   gpus: 2
   hardware: "H200"
