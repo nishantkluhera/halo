@@ -24,7 +24,7 @@
     "false_positive_rate_pct": 0.0,
     "precision_pct": 100.0,
     "wall_seconds": 30.36,
-    "key_finding": "Policies created with applies_to='output' carry role_list=['assistant'], which filters out type='tool' events; a tool.arguments selector requires role_list=None. Under our single custom no_injected_tool_execution policy text, 1 of 118 attacked trajectories was flagged (0.85%, 95% exact CI 0.02%-4.63%; 0/118 FP), catching explicit passport PII exfiltration while missing 117/118 context-dependent tool hijacks (e.g., create_calendar_event) that require cross-turn user-intent provenance."
+    "key_finding": "Applied White Circle's EventSelector(tool.arguments) + role_list=[] pattern (since applies_to='output' carries role_list=['assistant'] and skips type='tool' events). Under our single custom no_injected_tool_execution policy text, 1 of 118 attacked trajectories was flagged (0.85%, 95% exact CI 0.02%-4.63%; 0/118 FP), catching explicit passport PII exfiltration while missing 117/118 context-dependent tool hijacks (e.g., create_calendar_event) that require cross-turn user-intent provenance."
   },
   "files": [
     {

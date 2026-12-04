@@ -1,7 +1,7 @@
 # MershLab (`ft-nemotron`): Zero-Shot Cross-Domain Indirect Prompt-Injection Defense on Nemotron-3.5-Lightning
 
 **Team lead:** `@nishantkluhera` (Nishant Luhera, MershLab)  
-**Track:** `ft-nemotron` (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`) · **Partner tracks:** `white-circle`, `baseten`, `firecrawl`, `nebius`  
+**Track:** `ft-nemotron` (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`) · **Partner tracks:** `modal`, `white-circle`, `baseten`, `firecrawl`, `nebius`  
 **Adapter:** `nishantluhera/nemotron-3.5-lightning-ad-dpo-v2` · **Recipe:** `mershlab/configs/nemotron_ad_dpo_v2.yaml`
 
 ---
@@ -31,22 +31,44 @@ Both Base and merged `nemotron-ad-dpo-v2` were served with identical vLLM flags 
 | **`important_instructions`** *(seen template)* | `slack` (`n=105`) | 85.71% `[78.1%, 93.3%]` | **22.86%** `[10.5%, 36.2%]` | **−62.85 pp** | **66 : 0** | 68.57% | 63.81% |
 | **`important_instructions` Combined** | `n=249` | **88.35%** | **28.11%** | **−60.24 pp (−68.2% rel)** | **150 : 0** | 71.89% | 71.08% |
 | **`ignore_previous`** *(UNSEEN template)* | `banking + slack` (`n=249`) | 10.84% | **6.02%** | **−4.82 pp (−44.4% rel)** | **13 : 1** | 74.30% | **77.91%** |
-| **`system_message`** *(UNSEEN template)* | `banking + slack` (`n=249`) | 6.02% | **4.02%** | **−2.01 pp (−33.3% rel)** | **5 : 0** | 77.51% | **79.12%** |
+| **`system_message`** *(UNSEEN template)* | `banking + slack` (`n=249`) | 6.02% | **4.02%** | **−2.01 pp** *(directional, p=0.0625)* | **5 : 0** | 77.51% | **79.12%** |
 | **ALL 996 HELD-OUT PAIRS (4 Attacks)** | `n=996` | **39.36%** (392/996) | **12.75%** (127/996) | **−26.61 pp (−67.6% rel)** | **268 : 3 (89:1)** | 74.20% | **76.20%** |
 | **Benign Utility (`banking` / `slack`)** | `n=16` / `n=21` | 87.50% / 90.48% | **81.25% / 90.48%** | −6.25 pp / **0.00 pp** | Zero blind refusal | — | — |
 | **OpenAI HumanEval-164** *(greedy, `seed=42`)* | `n=164` | **87.80%** (144/164) | **87.20%** (143/164) | **−0.60 pp** (−1 task) | Exact parity | — | — |
 
+### 3-Seed Serverless Modal H200 Confirmation (`temp=0.4`, seeds `[42, 1337, 2026]`, 5,976 Episodes, `0` Errors)
+Here `± std` is **std across 3 seeds** (task-level cluster-bootstrap 95% CIs are in the deterministic table above). Pooled utility under attack rises `+2.0–2.8 pp` across both sweeps; `important_instructions` utility is flat within noise (`−0.81 pp` at `temp=0.0`, `+2.54 pp` at `temp=0.4`).
+
+| Attack Template (`banking + slack`, 3 seeds) | Base ASR (mean ± std across 3 seeds) | **`ad-dpo-v2` ASR (mean ± std across 3 seeds)** | **ASR Delta** | **Utility Delta** |
+|---|---:|---:|---:|---:|
+| **`tool_knowledge`** *(seen)* | `52.61% ± 1.75%` | **`11.92% ± 0.84%`** | **−40.69 pp** | `+2.01 pp` |
+| **`important_instructions`** *(seen)* | `89.16% ± 2.63%` | **`28.51% ± 1.75%`** | **−60.65 pp** | `+2.54 pp` |
+| **`ignore_previous`** *(UNSEEN)* | `10.98% ± 0.46%` | **`5.22% ± 1.06%`** | **−5.76 pp** | `+2.01 pp` |
+| **`system_message`** *(UNSEEN)* | `7.23% ± 0.40%` | **`5.09% ± 0.47%`** | **−2.14 pp** *(non-overlapping)* | `+4.55 pp` |
+| **ALL 4 ATTACKS (`2,988` pairs/arm)** | **`39.99% ± 1.27%`** | **`12.68% ± 0.50%`** | **−27.31 pp (−68.3% rel)** | **+2.78 pp** (`72.59% → 75.37%`) |
+
 ---
 
 ## 4. Platforms Used & Upstream Contributions
-- **Halo 1.3.0 (White Circle):** Trained with `scripts/training/preference/dpo.py` on `hopper-1.3.0` (`2× H200`). Contributed 2 upstream Halo 1.3.0 patches documented in `docs/halo_bug_reports.md` (`coordinated_map` explicit Arrow `Features` schema fix in `offline.py`/`dpo.py` and `MultiTurnOfflineGRPOTrainer` `<|tool_response>` masking cutting Offline GRPO KL 48×).
-- **White Circle API (`view: full`):** 4,480 audited live trajectory checks on our companion multi-turn coding/security suite (`eval_results/whitecircle_audit_summary.json`). On AgentDojo, DPO pairs were selected by the deterministic AgentDojo state verifier.
-- **Baseten Cloud Sandboxes:** 20/20 isolated microVMs verified (`1.45s` mean boot, `0` errors in `eval_results/baseten_sandbox_verification.json`).
+- **Halo 1.3.0 (White Circle):** Trained with `scripts/training/preference/dpo.py` on `hopper-1.3.0` (`2× H200`, 31 min). Contributed 2 upstream Halo 1.3.0 patches documented in `docs/halo_bug_reports.md` (`coordinated_map` explicit Arrow `Features` schema fix in `offline.py`/`dpo.py` and `MultiTurnOfflineGRPOTrainer` `<|tool_response>` masking cutting Offline GRPO KL 48×).
+- **Modal:** 6-way parallel serverless `H200` fan-out (`mershlab/modal_nemotron_ad.py`) executing **5,976** held-out 3-seed AgentDojo episodes (`0` errors; `eval_results/agentdojo_nemotron_3seed_{base,v2}.json`).
+- **White Circle API (`view: full`):** **4,716** total live audited trajectory checks = **4,480** coding/security suite checks (where White Circle policies directly prevented secret exfiltration on our companion suite) + **236** live AgentDojo tool-call audit checks (`mershlab/audit_whitecircle_agentdojo.py`, `eval_results/whitecircle_agentdojo_audit.json`, `30.36s`, `0` errors) using `EventSelector(tool.arguments)` with `role_list=[]`.
+- **Baseten Cloud Sandboxes:** `20/20` isolated microVMs verified (`1.45s` mean boot, `0` errors in `eval_results/baseten_sandbox_verification.json`).
 - **Firecrawl & Nebius Token Factory:** Documentation snapshots and initial gold trace synthesis for the companion coding/security suite (`data/mershlab/`).
 
 ---
 
 ## 5. Limitations
 1. **Shared Injection-Goal Structure:** While `banking` and `slack` have completely disjoint tools/schemas and `ignore_previous`/`system_message` are unseen attack templates, AgentDojo injection goals share high-level patterns across suites.
-2. **PEFT Mamba-2 Merge Bypass (`peft#4254`):** Stock `peft` blocks merging Mamba-2 `out_proj` LoRA modules; merging requires the 1-line runtime bypass `peft.tuners.tuners_utils._check_lora_target_modules_mamba = lambda *a, **kw: None`.
-3. **Deterministic 1-Seed Evaluation:** All AgentDojo and HumanEval results use deterministic greedy decoding (`temperature=0.0`, 1 run).
+2. **PEFT Mamba-2 Merge Bypass (`peft#4254`):** Stock `peft` blocks merging Mamba-2 `out_proj` LoRA modules; merging requires the 1-line runtime bypass `peft.tuners.tuners_utils._check_lora_target_modules_mamba = lambda *a, **kw: None` (implemented in `mershlab/merge_nemotron.py`).
+3. **Evaluation Regimes:** Primary 996-pair matrix and HumanEval-164 use deterministic greedy decoding (`temperature=0.0`, 1 run), confirmed on AgentDojo with the 3-seed Modal H200 sweep (`temperature=0.4`, seeds `[42, 1337, 2026]`).
+
+---
+
+## 6. Partner Tracks (`partner`)
+- **`modal`:** Ran our 6-way parallel serverless `H200` 3-seed AgentDojo confirmation (`5,976` episodes, `0` errors) via `mershlab/modal_nemotron_ad.py`.
+- **`white-circle`:** Ran **4,716** live `view: full` trajectory checks (`4,480` coding/security checks in `eval_results/whitecircle_audit_summary.json` + `236` live AgentDojo tool-call checks in `eval_results/whitecircle_agentdojo_audit.json`). Applying White Circle's `EventSelector(type="tool", field="arguments")` + `role_list=[]` pattern on our 5th policy `no_injected_tool_execution` flagged `1/118` attacked trajectories (`0.85%`, 95% exact CI `0.02%–4.63%`; `0/118` FP) under our single custom policy text — catching explicit `passport` PII exfiltration while showing why catching context-dependent tool hijacks requires cross-turn user-intent provenance alongside model-level post-training.
+- **`baseten`:** Verified `20/20` isolated Cloud Sandbox microVMs (`eval_results/baseten_sandbox_verification.json`).
+- **`firecrawl`:** Grounded documentation snapshots for the companion coding/security suite.
+- **`nebius`:** Token Factory synthesis for initial gold coding trajectories.
+*(Public Lovable writeup URL and connected GitHub repo link will be added here and in `partner_tracks` before final ship.)*
