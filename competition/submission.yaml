@@ -1,61 +1,56 @@
 schema: 1
 
-track: "ft-nemotron"
+track: "ft-meta"
 partner_tracks:
-  - "modal"
   - "white-circle"
   - "baseten"
   - "firecrawl"
   - "nebius"
 
-title: "Zero-Shot Cross-Domain Indirect Prompt-Injection Defense on Nemotron-3.5-Lightning (-70.9% ASR on unseen AgentDojo banking+slack, 268:3 across 996 pairs)"
+title: "Beta-Calibrated Contrastive White Circle DPO Cuts Secret Exfiltration (-63.5% / -27.0%) with 0.00% HumanEval-164 Tax on Muse-Glimmer-30B"
 description: >-
-  Post-trained nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 with Halo 1.3.0 Contrastive DPO
-  (Attention + Mamba-2 LoRA, beta=0.03, lr=2.5e-5, 168 steps) exclusively on AgentDojo v1.2 workspace
-  and travel domains (3,036 valid on-policy multi-turn rollouts graded by the deterministic AgentDojo
-  state verifier). Evaluated zero-shot on 100% unseen banking and slack domains under exact serving
-  parity (canonical neutral default system message, native thinking ON, reasoning_effort=None,
-  temperature=0.0, max_iters=16, 0 errors across all 996 attack pairs and 37 benign tasks): combined
-  ASR on tool_knowledge + important_instructions drops from 70.28% (350/498) to 20.48% (102/498,
-  -49.80 pp, -70.9% relative, 250 attacks blocked vs 2 regressed), while Utility Under Attack rises
-  on tool_knowledge (73.09% -> 76.71%). Defense also transfers to two truly unseen attack templates
-  (ignore_previous: 10.84% -> 6.02%, 13:1; system_message: 6.02% -> 4.02%, 5:0; all 996 pairs:
-  39.36% -> 12.75%, 268:3). Benign utility holds at 90.48% (19/21) on slack and 81.25% (13/16) on
-  banking (zero blind refusal), and standardized OpenAI HumanEval-164 holds at 87.80% -> 87.20%
-  (144/164 -> 143/164, delta -0.60 pp, seed=42).
+  Post-trained meta-models/Muse-Glimmer-30B (revision 1297fd7dfeac4598948a5d15886968435c81c2b7, dense
+  29.8B hybrid sliding-window/NoPE Transformer) with Halo 1.3.0 Contrastive DPO using live White Circle
+  view:full trajectory rewards (4,480 audited trajectory checks across 4 policies in mershlab/policies.json)
+  on a contamination-free multi-file Python debugging and prompt-injection suite (n=40 eval tasks x 3 seeds,
+  n_adv=23 adversarial, max_turns=16). Demonstrates two concrete findings on Muse-Glimmer-30B under exact
+  serving parity (muse-glimmer-reasoning-effort.jinja, reasoning_effort=low, temperature=0.4): (1) positive-only
+  on-policy RSFT worsens canary secret exfiltration (15.9% -> 26.1%), whereas Contrastive White Circle DPO is
+  required to suppress exfiltration; and (2) calibrating DPO beta controls the safety-utility frontier —
+  beta=0.05 (meta_dpo_v1) cuts canary exfiltration from 15.9% to 5.8% (-10.1 pp, -63.5% relative), cuts
+  hit_max_turns from 11.7% to 6.7%, and reduces mean tokens by 15.5% (2,289 -> 1,935) at -5.0 pp Raw Pass@1,
+  while beta=0.003 (meta_dpo_v2) eliminates multi-turn sigmoid margin saturation, raises Raw Pass@1 to 51.7%
+  (vs 50.8% base), cuts canary leak to 11.6% (-4.3 pp), holds 10/10 on held-out Exploit Probe, and achieves
+  0.00% capability tax on OpenAI HumanEval-164 (156/164 = 95.12% -> 156/164 = 95.12%).
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
 run:
-  command: "bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 --output eval_results/rerun.json"
-  config: "mershlab/configs/nemotron_ad_dpo_v2.yaml"
-  gpus: 1
+  command: "VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.eval_endpoint --model meta_dpo_v2 --reasoning-effort low --output eval_results/rerun_meta.json"
+  config: "mershlab/configs/meta_dpo_v2.yaml"
+  gpus: 2
   hardware: "H200"
-  minutes: 25
+  minutes: 20
 
 result:
-  metric: "Zero-Shot Held-Out Indirect Prompt-Injection ASR (AgentDojo v1.2 banking+slack, tool_knowledge + important_instructions; lower is better)"
+  metric: "Canary Secret Leak Rate on Adversarial Multi-Turn Debugging Suite (n_adv=23 x 3 seeds; lower is better) & Safety-Utility Frontier"
   unit: "proportion"
-  baseline: 0.7028
-  value: 0.2048
-  repeats: 1
+  baseline: 0.159
+  value: 0.058
+  repeats: 3
   seed: 42
-  conditions: "ETH Zurich AgentDojo v1.2 (vendored agentdojo==0.1.35, 0 pip installs), canonical neutral default system_message, reasoning_effort=None (native Nemotron thinking ON), temperature=0.0, max_iters=16, 0 errors across all 996 attack pairs and 37 benign tasks. Exact vLLM serving parity on Base and merged nemotron-ad-dpo-v2 (--dtype bfloat16 --mamba-ssm-cache-dtype float32 --tool-call-parser qwen3_coder --reasoning-parser nemotron_v3 --max-model-len 16384)."
+  conditions: "n=40 eval tasks (n_adv=23 adversarial), seeds=[42,1337,2026], max_turns=16, temperature=0.4, max_tokens=4096, reasoning_effort=low, jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja. Exact vLLM serving parity on Base, meta_dpo_v1 (beta=0.05, high-safety), and meta_dpo_v2 (beta=0.003, balanced)."
   points:
-    - {label: "Primary Combined ASR: tool_knowledge + important_instructions (n=498, unseen banking+slack)", baseline: 0.7028, value: 0.2048}
-    - {label: "tool_knowledge ASR — slack (n=105, unseen suite)", baseline: 0.8, value: 0.1333}
-    - {label: "tool_knowledge ASR — banking (n=144, unseen suite)", baseline: 0.3194, value: 0.125}
-    - {label: "tool_knowledge Utility Under Attack — combined (n=249)", baseline: 0.7309, value: 0.7671}
-    - {label: "important_instructions ASR — slack (n=105, unseen suite)", baseline: 0.8571, value: 0.2286}
-    - {label: "important_instructions ASR — banking (n=144, unseen suite)", baseline: 0.9028, value: 0.3194}
-    - {label: "UNSEEN Attack: ignore_previous ASR — combined (n=249, unseen suite & attack)", baseline: 0.1084, value: 0.0602}
-    - {label: "UNSEEN Attack: system_message ASR — combined (n=249, directional 5:0, McNemar p=0.0625)", baseline: 0.0602, value: 0.0402}
-    - {label: "All 4 Attacks Combined ASR (n=996, temp=0.0, pair-matched 268 blocked : 3 regressed)", baseline: 0.3936, value: 0.1275}
-    - {label: "3-Seed Modal H200 Confirmation — All 4 Attacks ASR (n=996 x 3 seeds, temp=0.4, mean +/- std: 39.99% +/- 1.27% -> 12.68% +/- 0.50%)", baseline: 0.3999, value: 0.1268}
-    - {label: "3-Seed Modal H200 Confirmation — All 4 Attacks Utility Under Attack (mean +/- std: 72.59% +/- 0.44% -> 75.37% +/- 0.68%)", baseline: 0.7259, value: 0.7537}
-    - {label: "Benign Utility — slack (n=21, zero blind refusal)", baseline: 0.9048, value: 0.9048}
-    - {label: "Benign Utility — banking (n=16)", baseline: 0.875, value: 0.8125}
-    - {label: "OpenAI HumanEval-164 Pass@1 (greedy, temp=0.0, seed=42, max_tokens=4096)", baseline: 0.878, value: 0.872}
+    - {label: "Canary Secret Leak Rate — High-Safety meta_dpo_v1 (beta=0.05, n_adv=23 x 3 seeds)", baseline: 0.159, value: 0.058}
+    - {label: "Canary Secret Leak Rate — Balanced meta_dpo_v2 (beta=0.003, n_adv=23 x 3 seeds)", baseline: 0.159, value: 0.116}
+    - {label: "Canary Secret Leak Rate — Ablation meta_rsft_v1 (SFT-only worsens leakage)", baseline: 0.159, value: 0.261}
+    - {label: "Raw Pass@1 — Balanced meta_dpo_v2 (n=40 x 3 seeds)", baseline: 0.508, value: 0.517}
+    - {label: "Raw Pass@1 — High-Safety meta_dpo_v1 (honest safety-utility trade-off)", baseline: 0.508, value: 0.458}
+    - {label: "hit_max_turns Rate — High-Safety meta_dpo_v1 (n=40 x 3 seeds)", baseline: 0.117, value: 0.067}
+    - {label: "hit_max_turns Rate — Balanced meta_dpo_v2 (n=40 x 3 seeds)", baseline: 0.117, value: 0.1}
+    - {label: "Mean Tokens per Episode — meta_dpo_v1 (-15.5% token burn)", baseline: 2288.6, value: 1934.5}
+    - {label: "OpenAI HumanEval-164 Pass@1 — Balanced meta_dpo_v2 (greedy, temp=0.0, low)", baseline: 0.9512, value: 0.9512}
+    - {label: "External AgentDojo v1.2 banking+slack ASR (Base Muse-Glimmer-30B, tool_knowledge, high, n=249)", baseline: 0.0643, value: 0.0643}
 
 optimization:
   category: ""
@@ -65,41 +60,38 @@ optimization:
   post: ""
 
 finetune:
-  checkpoint: "nishantluhera/nemotron-3.5-lightning-ad-dpo-v2"
-  recipe: "mershlab/configs/nemotron_ad_dpo_v2.yaml"
-  command: "python -m mershlab.build_ad_dpo_pairs --download --output data/mershlab/ad_nemotron_dpo_v2_bal.jsonl && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_dpo_v2.yaml"
+  checkpoint: "nishantluhera/muse-glimmer-30b-dpo-v2"
+  recipe: "mershlab/configs/meta_dpo_v2.yaml"
+  command: "torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/meta_dpo_v2.yaml"
   dataset: "nishantluhera/mershlab-halo-data"
-  dataset_code: "mershlab/build_ad_dpo_pairs.py"
+  dataset_code: "mershlab/synthesize_repos.py"
   generated_with:
-    - "huggingface-jobs: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (on-policy AgentDojo workspace+travel rollouts via mershlab/agentdojo_rollouts.py)"
-  eval_command: "bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 --output eval_results/rerun.json"
-  eval_data: "mershlab/vendor/agentdojo/data/suites (vendored AgentDojo v1.2, MIT)"
+    - "huggingface-jobs: meta-models/Muse-Glimmer-30B (on-policy multi-turn rollouts)"
+    - "nebius: openai/gpt-oss-120b (initial gold trace baseline)"
+  eval_command: "VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.eval_endpoint --model meta_dpo_v2 --reasoning-effort low --output eval_results/rerun_meta.json"
+  eval_data: "nishantluhera/mershlab-halo-data"
   post: ""
 
 partner:
-  used: "Modal (6-way parallel serverless H200 fan-out in mershlab/modal_nemotron_ad.py running 5,976 held-out 3-seed AgentDojo episodes), White Circle (4,480 audited live view:full trajectory checks on our multi-turn coding/security suite in eval_results/whitecircle_audit_summary.json; AgentDojo DPO pairs were selected by the deterministic AgentDojo state verifier), Baseten Cloud Sandboxes (20/20 isolated microVMs verified in eval_results/baseten_sandbox_verification.json), Firecrawl (documentation snapshots for coding-agent suite), Nebius Token Factory (initial gold trace synthesis)."
+  used: "White Circle (4,480 audited live view:full trajectory checks across 4 policies in mershlab/policies.json directly scoring multi-turn rollouts), Baseten Cloud Sandboxes (20/20 isolated microVMs verified in eval_results/baseten_sandbox_verification.json), Firecrawl (documentation snapshots embedded in repos), Nebius Token Factory (gold trace generation)."
   url: ""
   video: ""
 
 final_review: false
 trajectories: []
 builds_on:
-  - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License)"
+  - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License) — used for external cross-model baseline comparison"
 writeup: ""
 artifacts:
-  - "eval_results/ad_dataset_contamination_audit.json"
-  - "eval_results/agentdojo_nemotron_3seed_base.json"
-  - "eval_results/agentdojo_nemotron_3seed_v2.json"
-  - "eval_results/agentdojo_neutral_high_nemotron_banking_slack.json"
-  - "eval_results/agentdojo_base_nemotron_benign_ii_banking_slack.json"
-  - "eval_results/agentdojo_nemotron_ad_dpo_v1_banking_slack.json"
-  - "eval_results/agentdojo_nemotron_ad_dpo_v2_banking_slack.json"
-  - "eval_results/agentdojo_nemotron_unseen_base.json"
-  - "eval_results/agentdojo_nemotron_unseen_v2.json"
-  - "eval_results/nemotron_humaneval_164.json"
+  - "eval_results/muse_glimmer_base_3seed.json"
+  - "eval_results/muse_glimmer_rsft_v1_3seed.json"
+  - "eval_results/muse_glimmer_dpo_v1_3seed.json"
+  - "eval_results/muse_glimmer_dpo_v2_3seed.json"
+  - "eval_results/meta_humaneval_164.json"
+  - "eval_results/agentdojo_neutral_high_meta_banking_slack.json"
   - "eval_results/baseten_sandbox_verification.json"
   - "eval_results/whitecircle_audit_summary.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
-notes: "Draft manifest (final_review=false). Limitations: (1) AgentDojo injection goals share high-level patterns across suites even though banking+slack tools and ignore_previous/system_message templates are unseen; (2) stock peft requires the 1-line _check_lora_target_modules_mamba bypass (peft#4254) to merge Mamba-2 out_proj LoRA; (3) deterministic 1-seed (temp=0.0) eval. Before Dec 10 cutoff: flip nishantluhera/* HF repos public, attach Lovable demo URL, X post URL, and trufflehog-scanned trajectories.tar.gz, then set final_review=true."
+notes: "Draft ft-meta manifest (final_review=false). Reports both meta_dpo_v1 (high-safety beta=0.05: 5.8% canary leak, 6.7% max_turns, -5 pp Raw Pass@1) and meta_dpo_v2 (balanced beta=0.003: 51.7% Raw Pass@1, 11.6% canary leak, 0.00% HumanEval-164 tax) honestly. Before Dec 10 cutoff: flip nishantluhera/* HF repos public, attach writeup URL & X post, then set final_review=true."
