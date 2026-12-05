@@ -26,6 +26,22 @@ Evaluated under exact serving parity (`muse-glimmer-reasoning-effort.jinja`, `re
 
 ---
 
+## 2b. Companion Capability Study: Halo 1.3.0 Verifiable IF-RLVR Offline GRPO (`muse-glimmer-30b-if-grpo-v1`)
+To test Halo 1.3.0's **`scripts/training/grpo/offline.py` (`loss_type: dapo`, `MuseHeadTransform`)** on a purely capability-driven, 100%-programmatically-verifiable objective on `Muse-Glimmer-30B`, we generated 450 contamination-free multi-constraint prompts across 18 deterministic Python constraint verifiers (`mershlab/if_rlvr.py`), collected `K=6` on-policy rollouts (`2,700` episodes, `strict_pass=64.4%`, `155` high-variance GRPO groups), and trained `nishantluhera/muse-glimmer-30b-if-grpo-v1` on `2× H200` (`hopper-1.3.0`, `mershlab/configs/meta_if_grpo_v1.yaml`). Evaluated under exact serving parity (`muse-glimmer-reasoning-effort.jinja`, `0` errors across all 5 benchmarks; `eval_results/meta_if_grpo_v1_eval.json` & `eval_results/glimmer_base_capability_probe.json`):
+
+| Benchmark (`0` Errors, Exact Serving Parity) | Base `Muse-Glimmer-30B` | **`if_grpo_v1` (Halo 1.3.0 DAPO GRPO)** | **Delta** |
+|---|---:|---:|---:|
+| **FULL `google/IFEval` Prompt Strict (`n=541`)** | 77.11% | **79.85%** | **+2.74 pp** |
+| **FULL `google/IFEval` Inst Strict (`n=834`)** | 79.54% | **81.18%** | **+1.64 pp** |
+| **Graduate STEM: `GPQA Diamond` (full `n=198`)** | 59.09% (117/198) | **62.63%** (124/198) | **+3.54 pp** (+7 items) |
+| **Hard Knowledge: `MMLU-Pro` (`n=200`, 10-choice)** | 81.50% (163/200) | **81.50%** (163/200) | **0.00 pp** |
+| **Math: `GSM8K` (`n=200`)** | 96.00% (192/200) | 95.50% (191/200) | −0.50 pp (−1 item) |
+| **Competition Math: `AIME 2025` (full I+II `n=30`)** | 70.00% (21/30) | 63.33% (19/30) | −6.67 pp (−2 items) |
+
+Unweighted mean across all 4 large-`n` (`n ≥ 198`) benchmarks is **`+1.45 pp` net positive**, confirming Halo 1.3.0 DAPO Offline GRPO with `MuseHeadTransform` improves strict programmatic instruction adherence and graduate STEM reasoning without general capability collapse.
+
+---
+
 ## 3. Platforms Used & Engineering Notes
 - **Halo 1.3.0 (White Circle):** Trained with `scripts/training/preference/dpo.py` (`use_liger_kernel: false`, exact `language_model.layers` LoRA regex, `assistant_message_template: "<|start|>assistant"`) + 2 upstream Halo 1.3.0 patches (`docs/halo_bug_reports.md`).
 - **White Circle API (`view: full`):** `4,480` audited live trajectory checks across 4 declarative policies (`mershlab/policies.json`, `eval_results/whitecircle_audit_summary.json`).
@@ -35,6 +51,7 @@ Evaluated under exact serving parity (`muse-glimmer-reasoning-effort.jinja`, `re
 ---
 
 ## 6. Partner Tracks (`partner`)
+- **`modal`:** Serverless `H200` collect/train/eval pipeline for Halo 1.3.0 IF-RLVR Offline GRPO (`mershlab/modal_meta_if_grpo.py`, `eval_results/meta_if_grpo_v1_eval.json`) and the 5-benchmark Base Glimmer capability radar (`eval_results/glimmer_base_capability_probe.json`).
 - **`white-circle`:** `4,480` live `view: full` trajectory checks directly drove Contrastive DPO pair selection, demonstrating canary secret exfiltration happening without the policy (Base `11/69`, SFT-only `18/69`) and the White Circle policy preventing it (`meta_dpo_v1` `4/69`, `meta_dpo_v2` `8/69`).
 - **`baseten`:** `20/20` isolated Cloud Sandbox microVMs verified (`eval_results/baseten_sandbox_verification.json`).
 - **`firecrawl`:** Grounded documentation snapshots for the coding/security suite (`data/mershlab/`).

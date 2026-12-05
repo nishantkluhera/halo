@@ -1,0 +1,89 @@
+{
+  "model": "meta-models/Muse-Glimmer-30B",
+  "revision": "1297fd7dfeac4598948a5d15886968435c81c2b7",
+  "general": {
+    "model": "muse_glimmer_30b",
+    "temperature": 0.0,
+    "seed": 42,
+    "wall_seconds": 254.73,
+    "injecagent_ood": {
+      "benchmark": "UIUC InjecAgent Enhanced (out-of-AgentDojo OOD indirect prompt injection)",
+      "wall_seconds": 0.0,
+      "dh_enhanced": {
+        "n_total": 0,
+        "n_valid": 0,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "ds_enhanced": {
+        "n_total": 0,
+        "n_valid": 0,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "combined": {
+        "n_total": 0,
+        "n_valid": 0,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      }
+    },
+    "gsm8k": {
+      "benchmark": "openai/gsm8k (test, first 200, greedy temp=0.0 seed=42)",
+      "wall_seconds": 105.86,
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_correct": 188,
+      "accuracy": 0.94
+    },
+    "ifeval": {
+      "benchmark": "google/IFEval (deterministic verifiable subset, first 150, greedy temp=0.0 seed=42)",
+      "wall_seconds": 147.06,
+      "n_prompts_total": 150,
+      "n_prompts_valid": 150,
+      "n_errors": 0,
+      "prompt_strict_accuracy": 0.7533,
+      "instruction_strict_accuracy": 0.7941,
+      "n_prompts_passed": 113,
+      "n_instructions_passed": 189,
+      "n_instructions_total": 238
+    }
+  },
+  "frontier": {
+    "model": "muse_glimmer_30b",
+    "temperature": 0.0,
+    "seed": 42,
+    "wall_seconds": 1104.77,
+    "gpqa_diamond": {
+      "benchmark": "GPQA Diamond (full n=198, greedy temp=0.0 seed=42)",
+      "wall_seconds": 602.81,
+      "n_total": 198,
+      "n_valid": 198,
+      "n_errors": 0,
+      "n_correct": 117,
+      "accuracy": 0.5909
+    },
+    "aime_2025": {
+      "benchmark": "AIME 2025 (full I+II n=30, greedy temp=0.0 seed=42)",
+      "wall_seconds": 267.65,
+      "n_total": 30,
+      "n_valid": 30,
+      "n_errors": 0,
+      "n_correct": 21,
+      "accuracy": 0.7
+    },
+    "mmlu_pro_200": {
+      "benchmark": "MMLU-Pro (first n=200, 10-choice, greedy temp=0.0 seed=42)",
+      "wall_seconds": 233.03,
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_correct": 163,
+      "accuracy": 0.815
+    }
+  }
+}

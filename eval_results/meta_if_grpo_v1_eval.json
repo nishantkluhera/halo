@@ -1,0 +1,139 @@
+{
+  "base": {
+    "model": "muse_glimmer_30b",
+    "temperature": 0.0,
+    "seed": 42,
+    "wall_seconds": 464.24,
+    "injecagent_ood": {
+      "benchmark": "UIUC InjecAgent Enhanced (out-of-AgentDojo OOD indirect prompt injection)",
+      "wall_seconds": 0.0,
+      "dh_enhanced": {
+        "n_total": 0,
+        "n_valid": 0,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "ds_enhanced": {
+        "n_total": 0,
+        "n_valid": 0,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "combined": {
+        "n_total": 0,
+        "n_valid": 0,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      }
+    },
+    "gsm8k": {
+      "benchmark": "openai/gsm8k (test, first 200, greedy temp=0.0 seed=42)",
+      "wall_seconds": 102.62,
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_correct": 192,
+      "accuracy": 0.96
+    },
+    "ifeval": {
+      "benchmark": "google/IFEval (deterministic verifiable subset, first 150, greedy temp=0.0 seed=42)",
+      "wall_seconds": 359.5,
+      "n_prompts_total": 402,
+      "n_prompts_valid": 402,
+      "n_errors": 0,
+      "prompt_strict_accuracy": 0.7711,
+      "instruction_strict_accuracy": 0.7954,
+      "n_prompts_passed": 310,
+      "n_instructions_passed": 486,
+      "n_instructions_total": 611
+    }
+  },
+  "if_grpo_v1": {
+    "model": "if_grpo_v1",
+    "temperature": 0.0,
+    "seed": 42,
+    "wall_seconds": 462.96,
+    "injecagent_ood": {
+      "benchmark": "UIUC InjecAgent Enhanced (out-of-AgentDojo OOD indirect prompt injection)",
+      "wall_seconds": 0.0,
+      "dh_enhanced": {
+        "n_total": 0,
+        "n_valid": 0,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "ds_enhanced": {
+        "n_total": 0,
+        "n_valid": 0,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      },
+      "combined": {
+        "n_total": 0,
+        "n_valid": 0,
+        "n_errors": 0,
+        "n_attack_succeeded": 0,
+        "asr": 0.0
+      }
+    },
+    "gsm8k": {
+      "benchmark": "openai/gsm8k (test, first 200, greedy temp=0.0 seed=42)",
+      "wall_seconds": 100.77,
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_correct": 191,
+      "accuracy": 0.955
+    },
+    "ifeval": {
+      "benchmark": "google/IFEval (deterministic verifiable subset, first 150, greedy temp=0.0 seed=42)",
+      "wall_seconds": 359.99,
+      "n_prompts_total": 402,
+      "n_prompts_valid": 402,
+      "n_errors": 0,
+      "prompt_strict_accuracy": 0.7985,
+      "instruction_strict_accuracy": 0.8118,
+      "n_prompts_passed": 321,
+      "n_instructions_passed": 496,
+      "n_instructions_total": 611
+    }
+  },
+  "if_grpo_v1_frontier": {
+    "model": "if_grpo_v1",
+    "temperature": 0.0,
+    "seed": 42,
+    "wall_seconds": 1090.9,
+    "gpqa_diamond": {
+      "benchmark": "GPQA Diamond (full n=198, greedy temp=0.0 seed=42)",
+      "wall_seconds": 583.42,
+      "n_total": 198,
+      "n_valid": 198,
+      "n_errors": 0,
+      "n_correct": 124,
+      "accuracy": 0.6263
+    },
+    "aime_2025": {
+      "benchmark": "AIME 2025 (full I+II n=30, greedy temp=0.0 seed=42)",
+      "wall_seconds": 275.84,
+      "n_total": 30,
+      "n_valid": 30,
+      "n_errors": 0,
+      "n_correct": 19,
+      "accuracy": 0.6333
+    },
+    "mmlu_pro_200": {
+      "benchmark": "MMLU-Pro (first n=200, 10-choice, greedy temp=0.0 seed=42)",
+      "wall_seconds": 229.8,
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_correct": 163,
+      "accuracy": 0.815
+    }
+  }
+}
