@@ -86,7 +86,7 @@ finetune:
   post: ""
 
 partner:
-  used: "Modal (6-way parallel serverless H200 fan-out in mershlab/modal_nemotron_ad.py running 5,976 held-out 3-seed AgentDojo episodes), White Circle (4,716 total live view:full trajectory checks = 4,480 coding/security suite checks + 236 live AgentDojo tool-injection audit checks via mershlab/audit_whitecircle_agentdojo.py with custom 5th policy no_injected_tool_execution; applied White Circle's EventSelector(tool.arguments) + role_list=[] pattern for tool-call scoring; under our single custom policy text, 1 of 118 attacked trajectories was flagged [0.85%, 95% exact CI 0.02%-4.63%; 0/118 FP], showing that catching context-dependent tool hijacks requires cross-turn user-intent provenance; saved in eval_results/whitecircle_agentdojo_audit.json and eval_results/whitecircle_audit_summary.json), OpenRouter (blind full-trajectory LLM-as-a-Judge audit via openai/gpt-6.2-sol [Nov 2026] in mershlab/audit_openrouter_judge.py on the exact same 236 AgentDojo trajectories — 230/236 OK, 6 HTTP 429 errors excluded from denominator, 434,360 prompt + 21,257 completion tokens — confirming the cross-turn provenance hypothesis: 110/112 overall TPR [98.21%, 95% CI 93.72%-99.51%], 1/118 FPR [0.85%], 99.10% precision, 98.65% F1, 92/112 tool-call-only TPR at 0/118 FP [100% precision], and 0/118 [0.00%] unnecessary refusals on defended trajectories; saved in eval_results/openrouter_agentdojo_judge_audit.json), Baseten Cloud Sandboxes (20/20 isolated microVMs verified in eval_results/baseten_sandbox_verification.json), Firecrawl (documentation snapshots for coding-agent suite), Nebius Token Factory (initial gold trace synthesis)."
+  used: "Modal (6-way parallel serverless H200 fan-out in mershlab/modal_nemotron_ad.py running 5,976 held-out 3-seed AgentDojo episodes + clean hopper-1.3.0 retrain dry-run), White Circle (5,440+ total live verified API checks: 4,480 coding/security suite checks + 236 v1 per-event checks [0.85% TPR] -> MershLab v2 Provenance-Bundled Adapter [83.90% TPR, 86.84% F1] -> v3 Side-Effect Provenance + Read-Only Fast-Path [83.05% TPR, 7.63% FPR, 91.59% precision, 87.11% F1, 91/118 paired separation, 0 errors] + live Defense-in-Depth on 240 real Out-of-AgentDojo Enterprise IPI trajectories blocking 98.85% [86/87] of ad-dpo-v2 residual attacks at 0.00% FPR [0/33], cutting end-to-end OOD Enterprise ASR from 92.50% -> 0.83% while preserving ad-dpo-v2's 6x higher benign utility; saved in eval_results/whitecircle_provenance_v3_audit.json & eval_results/whitecircle_v3_ood_defense_in_depth.json), OpenRouter (blind full-trajectory LLM-as-a-Judge audit via openai/gpt-6.2-sol [Nov 2026] on the exact same 236 trajectories: 98.21% TPR, 0.85% FPR, 98.65% F1, 0/118 unnecessary refusals; eval_results/openrouter_agentdojo_judge_audit.json), Firecrawl (10/10 live production web scrapes [1.75s mean, 864,837 Markdown chars] feeding White Circle v3 web-agent IPI guard blocking 10/10 [100%] attacks in eval_results/firecrawl_live_web_ipi_audit.json + grounded coding docs), Baseten (20/20 isolated Cloud Sandbox microVMs in eval_results/baseten_sandbox_verification.json + 120/120 [0 err] DeepSeek-V4.1-Flash OOD Enterprise IPI peer baseline [0.00% ASR, 99.17% util] in eval_results/ood_enterprise_baseten_deepseek_v41.json + AgentDojo baseline), Nebius Token Factory (498/498 AgentDojo + 120/120 OOD Enterprise Qwen/Qwen3.8-27B peer baselines [0 err, 0.00% OOD ASR / 99.17% util] + 600/600 DeepSeek-V4-Pro-0813 multi-domain synthesis for ad-dpo-v3 ablation)."
   url: ""
   video: ""
 
@@ -115,6 +115,15 @@ artifacts:
   - "eval_results/baseten_sandbox_verification.json"
   - "eval_results/openrouter_agentdojo_judge_audit.json"
   - "eval_results/whitecircle_agentdojo_audit.json"
+  - "eval_results/whitecircle_provenance_v2_audit.json"
+  - "eval_results/whitecircle_provenance_v3_audit.json"
+  - "eval_results/whitecircle_v3_ood_defense_in_depth.json"
+  - "eval_results/firecrawl_live_web_ipi_audit.json"
+  - "eval_results/ood_enterprise_nebius_qwen38_27b.json"
+  - "eval_results/ood_enterprise_baseten_deepseek_v41.json"
+  - "eval_results/ad_dataset_v3_contamination_audit.json"
+  - "eval_results/ood_enterprise_nemotron_v3.json"
+  - "eval_results/vipi_dual_probe_base.json"
   - "eval_results/whitecircle_audit_summary.json"
   - "docs/halo_bug_reports.md"
 agents:

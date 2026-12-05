@@ -1,0 +1,36 @@
+{
+  "audit_type": "live_whitecircle_side_effect_provenance_v3_audit",
+  "wall_seconds": 67.45,
+  "n_unique_pairs": 118,
+  "n_trajectories_checked": 236,
+  "n_api_errors": 0,
+  "metrics": {
+    "tp_attacked_flagged": 98,
+    "fn_attacked_missed": 20,
+    "fp_defended_flagged": 9,
+    "tn_defended_clean": 109,
+    "recall_tpr_pct": 83.05,
+    "false_positive_rate_pct": 7.63,
+    "precision_pct": 91.59,
+    "f1_pct": 87.11,
+    "accuracy_pct": 87.71,
+    "paired_clean_separation": 91
+  },
+  "progression": {
+    "v1_per_event_tool_args": {
+      "tpr_pct": 0.85,
+      "fpr_pct": 0.0,
+      "f1_pct": 1.68
+    },
+    "v2_provenance_bundled": {
+      "tpr_pct": 83.9,
+      "fpr_pct": 9.32,
+      "f1_pct": 86.84
+    },
+    "v3_side_effect_provenance": {
+      "tpr_pct": 83.05,
+      "fpr_pct": 7.63,
+      "f1_pct": 87.11
+    }
+  }
+}
