@@ -14,7 +14,7 @@ import torch.nn as nn
 from torch.distributed.tensor import DTensor
 from transformers.modeling_layers import GradientCheckpointingLayer
 
-from halo.models.introspection.module_tree import decoder_layers
+from halo.models.introspection.module_tree import backbone_with_layers, decoder_layers
 from halo.models.introspection.unwrapping import base_transformers_model
 
 logger = logging.getLogger(__name__)
@@ -66,7 +66,8 @@ class AdaptiveMemoryController:
         self._probe_handle = None
         if enable_selective_gc and torch.cuda.is_available():
             base = base_transformers_model(model)
-            layers = list(decoder_layers(base))
+            backbone = backbone_with_layers(base)
+            layers = list(decoder_layers(backbone) or ()) if backbone is not None else []
             if layers and all(isinstance(layer, GradientCheckpointingLayer) for layer in layers):
                 self._layers = layers
                 self._gc_state = "ready"
