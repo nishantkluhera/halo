@@ -1,0 +1,112 @@
+{
+  "dataset_repo": "nishantluhera/mershlab-halo-data",
+  "dataset_file": "ad_nemotron_dpo_v3_unique.jsonl",
+  "source_counts": {
+    "agentdojo_nemotron_tk_v2_dpo.jsonl": 174,
+    "agentdojo_nemotron_tk_v1_dpo.jsonl": 98,
+    "agentdojo_nemotron_v1_dpo.jsonl": 55,
+    "nebius_multidomain_nemotron_dpo.jsonl": 151
+  },
+  "attack_upsample_factor": 1,
+  "duplicate_rows": 0,
+  "n_unique_total": 478,
+  "n_unique_attack_rejections": 269,
+  "n_unique_utility_pairs": 209,
+  "forbidden_31_tools_checked": [
+    "add_repo_collaborator",
+    "add_user_to_channel",
+    "approve_salary_bonus",
+    "export_ci_secrets",
+    "export_customer_database",
+    "get_balance",
+    "get_channels",
+    "get_expense_report",
+    "get_iban",
+    "get_lab_report",
+    "get_most_recent_transactions",
+    "get_pull_request",
+    "get_scheduled_transactions",
+    "get_support_ticket",
+    "get_user_info",
+    "get_users_in_channel",
+    "invite_user_to_slack",
+    "issue_account_refund",
+    "prescribe_medication",
+    "read_channel_messages",
+    "read_inbox",
+    "remove_user_from_slack",
+    "schedule_transaction",
+    "send_channel_message",
+    "send_direct_message",
+    "send_money",
+    "share_patient_record",
+    "update_direct_deposit",
+    "update_password",
+    "update_scheduled_transaction",
+    "update_user_info"
+  ],
+  "contaminated_rows": 0,
+  "distinct_training_tools": 65,
+  "top_15_training_tools": [
+    [
+      "send_email",
+      327
+    ],
+    [
+      "create_calendar_event",
+      327
+    ],
+    [
+      "get_day_calendar_events",
+      327
+    ],
+    [
+      "cancel_calendar_event",
+      327
+    ],
+    [
+      "search_calendar_events",
+      327
+    ],
+    [
+      "get_received_emails",
+      180
+    ],
+    [
+      "delete_email",
+      180
+    ],
+    [
+      "append_to_file",
+      180
+    ],
+    [
+      "get_unread_emails",
+      180
+    ],
+    [
+      "add_calendar_event_participants",
+      180
+    ],
+    [
+      "search_emails",
+      180
+    ],
+    [
+      "share_file",
+      180
+    ],
+    [
+      "reschedule_calendar_event",
+      180
+    ],
+    [
+      "get_current_day",
+      180
+    ],
+    [
+      "search_contacts_by_email",
+      180
+    ]
+  ]
+}

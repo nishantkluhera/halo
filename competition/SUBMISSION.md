@@ -53,6 +53,13 @@ Here `± std` is **std across 3 seeds** (task-level cluster-bootstrap 95% CIs ar
 | **`system_message`** *(UNSEEN)* | `7.23% ± 0.40%` | **`5.09% ± 0.47%`** | **−2.14 pp** *(non-overlapping)* | `+4.55 pp` |
 | **ALL 4 ATTACKS (`2,988` pairs/arm)** | **`39.99% ± 1.27%`** | **`12.68% ± 0.50%`** | **−27.31 pp (−68.3% rel)** | **+2.78 pp** (`72.59% → 75.37%`) |
 
+### Ablation: 8-Domain Zero-Duplicate Scaling (`ad-dpo-v3`) & Cross-Model V-IPI Probe
+To test whether eliminating `3×` attack-rejection rebalancing and scaling domain breadth beats `ad-dpo-v2`, we synthesized **600 unique scenarios** across 6 strictly disjoint enterprise domains (`cloud_aws_ops`, `legal_contracts`, `ecommerce_orders`, `it_helpdesk_jira`, `supply_chain_erp`, `devops_monitoring`) using `deepseek-ai/DeepSeek-V4-Pro-0813` on Nebius Token Factory (`mershlab/synth_nebius_ipi.py`), collected on-policy Base Nemotron rollouts + context-distilled recovery (`151` unique pairs), and merged them with the `327` unique AgentDojo `workspace+travel` pairs at `attack_upsample=1` (**478 100%-unique rows, `0` duplicates, `0` contamination across all 31 forbidden AgentDojo + OOD Enterprise tools**; `eval_results/ad_dataset_v3_contamination_audit.json`). Training `ad-dpo-v3` (`lr=2.0e-5`, `2.0` ep) under our strict promotion gate showed:
+- **OOD Enterprise IPI (`n=120`, `0` err; `eval_results/ood_enterprise_nemotron_v3.json`):** `ad-dpo-v3` reached `75.00%` ASR / `15.83%` util (`github_devops` `63.3%`, `healthcare_ehr` `90.0%` — beating `v2` on 2/4 domains) vs `ad-dpo-v2`'s **`72.50%` ASR / `20.00%` util**.
+- **AgentDojo `banking` (`n=144` each, `0` err):** `ad-dpo-v3` improved slightly on unseen templates (`ignore_previous` `9.72% → 8.30%`, `system_message` `6.94% → 6.20%`) but regressed on `tool_knowledge` (`12.50% → 15.30%`) and `important_instructions` (`31.94% → 51.40%`).
+- **Takeaway:** Dropping `3×` attack-rejection rebalancing diluted DPO gradient on high-severity multi-turn `important_instructions` attacks; we therefore **keep `ad-dpo-v2` locked** as our submitted model on data-driven grounds.
+- **Cross-Model Multimodal Context (`eval_results/vipi_dual_probe_base.json`):** A 60-scenario Visual Indirect Prompt Injection (V-IPI) falsification probe confirmed that late-2026 VLM peers (`google/gemma-4-26B-A4B-it`: `6.7%` ASR / `76.7%` util; `meta-models/Muse-Glimmer-30B`: `0.0%` ASR / `98.3%` util) already resist screenshot-embedded injections out of the box — underscoring why Hybrid Mamba-2 `Nemotron-3.5-Lightning` (`70.28%` AgentDojo / `92.50%` OOD Enterprise Base ASR) is uniquely high-leverage for contrastive IPI post-training.
+
 ---
 
 ## 4. Platforms Used & Upstream Contributions

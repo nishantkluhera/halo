@@ -1,0 +1,59 @@
+# MershLab Halo 1.3.0 Multi-Domain Contrastive DPO Recipe — NVIDIA Nemotron-3.5-Lightning-30B-A3B-BF16 (v3)
+# 100% Unique, Zero-Duplicate, 100% On-Policy DPO across 8 Enterprise Domains:
+#   - 2 AgentDojo v1.2 domains (workspace + travel)
+#   - 6 Nebius DeepSeek-V4-Pro synthesized disjoint domains (cloud_aws_ops, legal_contracts,
+#     ecommerce_orders, it_helpdesk_jira, supply_chain_erp, devops_monitoring)
+# Zero overlap with held-out AgentDojo banking+slack (19 tools) OR OOD Enterprise eval (12 tools).
+# Launch on 2x H200 (public.ecr.aws/whitecircle/halo:hopper-1.3.0):
+#   torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_dpo_v3.yaml
+
+model_name_or_path: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+moe_balancing: bias_update
+pad_token: <unk>
+
+dataset:
+  - data/mershlab/ad_nemotron_dpo_v3_unique.jsonl
+tools_field: tools
+test_size: 0.05
+
+expert_parallel_size: 2
+fp32_grad_reduce: true
+max_length: 8192
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - in_proj
+  - out_proj
+
+beta: 0.03
+loss_type: sigmoid
+seed: 42
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 4
+num_train_epochs: 2.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 2.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 5
+
+save_strategy: epoch
+save_total_limit: 1
+save_only_model: true
+output_dir: checkpoints/nemotron-ad-dpo-v3
+logging_steps: 1
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2
