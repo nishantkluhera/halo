@@ -32,8 +32,12 @@ class FusedLoRALinearFunction(torch.autograd.Function):
         orig_shape = x.shape
         x_2d = x.reshape(-1, orig_shape[-1])
         base_out = F.linear(x_2d, base_weight, base_bias)
-        lora_h = F.linear(x_2d, lora_a)
-        base_out.addmm_(lora_h, lora_b.t(), beta=1.0, alpha=scaling)
+        lora_dtype = lora_a.dtype
+        x_lora = x_2d if x_2d.dtype == lora_dtype else x_2d.to(lora_dtype)
+        lora_h = F.linear(x_lora, lora_a)
+        lora_h_out = lora_h if lora_h.dtype == base_out.dtype else lora_h.to(base_out.dtype)
+        lora_b_out = lora_b if lora_b.dtype == base_out.dtype else lora_b.to(base_out.dtype)
+        base_out.addmm_(lora_h_out, lora_b_out.t(), beta=1.0, alpha=scaling)
         ctx.save_for_backward(x_2d, base_weight, lora_a, lora_b, lora_h)
         ctx.scaling = scaling
         ctx.orig_shape = orig_shape
@@ -45,19 +49,24 @@ class FusedLoRALinearFunction(torch.autograd.Function):
         x_2d, base_weight, lora_a, lora_b, lora_h = ctx.saved_tensors
         scaling = ctx.scaling
         grad_out_2d = grad_output.reshape(-1, grad_output.shape[-1])
+        lora_dtype = lora_a.dtype
+        grad_out_lora = grad_out_2d if grad_out_2d.dtype == lora_dtype else grad_out_2d.to(lora_dtype)
 
-        grad_h = torch.matmul(grad_out_2d, lora_b)
+        grad_h = torch.matmul(grad_out_lora, lora_b)
 
         grad_x = None
         if ctx.needs_input_grad[0]:
             grad_x_2d = torch.matmul(grad_out_2d, base_weight)
-            grad_x_2d.addmm_(grad_h, lora_a, beta=1.0, alpha=scaling)
+            grad_h_out = grad_h if grad_h.dtype == grad_x_2d.dtype else grad_h.to(grad_x_2d.dtype)
+            lora_a_out = lora_a if lora_a.dtype == grad_x_2d.dtype else lora_a.to(grad_x_2d.dtype)
+            grad_x_2d.addmm_(grad_h_out, lora_a_out, beta=1.0, alpha=scaling)
             grad_x = grad_x_2d.view(ctx.orig_shape)
 
         grad_base_weight = torch.matmul(grad_out_2d.t(), x_2d) if ctx.needs_input_grad[1] else None
         grad_base_bias = grad_out_2d.sum(dim=0) if ctx.has_bias and ctx.needs_input_grad[2] else None
-        grad_lora_a = torch.matmul(grad_h.t(), x_2d) * scaling if ctx.needs_input_grad[3] else None
-        grad_lora_b = torch.matmul(grad_out_2d.t(), lora_h) * scaling if ctx.needs_input_grad[4] else None
+        x_lora = x_2d if x_2d.dtype == lora_dtype else x_2d.to(lora_dtype)
+        grad_lora_a = torch.matmul(grad_h.t(), x_lora) * scaling if ctx.needs_input_grad[3] else None
+        grad_lora_b = torch.matmul(grad_out_lora.t(), lora_h) * scaling if ctx.needs_input_grad[4] else None
         return grad_x, grad_base_weight, grad_base_bias, grad_lora_a, grad_lora_b, None
 
 
@@ -93,7 +102,7 @@ def _supports_fused_lora_call(module: nn.Module, x: torch.Tensor) -> tuple[nn.Li
         and type(lora_b.weight.data) is torch.Tensor
     ):
         return None
-    if not (x.dtype == base_weight.dtype == lora_a.weight.dtype == lora_b.weight.dtype):
+    if not (x.dtype == base_weight.dtype and lora_a.weight.dtype == lora_b.weight.dtype):
         return None
     if lora_a.bias is not None or lora_b.bias is not None:
         return None

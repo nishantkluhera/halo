@@ -19,10 +19,10 @@ from halo.models.introspection.unwrapping import base_transformers_model
 
 logger = logging.getLogger(__name__)
 
-# Share of total GPU memory the adaptive checkpointing planner may fill; leaves 18% headroom for allocator variance.
-_ADAPTIVE_GC_BUDGET_FRACTION = 0.82
-# Extra per-layer safety factor over the measured recompute activation delta.
-_PER_LAYER_SAFETY_FACTOR = 1.15
+# Share of total GPU memory the adaptive checkpointing planner may fill; leaves 20% headroom for allocator variance.
+_ADAPTIVE_GC_BUDGET_FRACTION = 0.80
+# Extra per-layer safety factor over the measured saved-tensor activation footprint.
+_PER_LAYER_SAFETY_FACTOR = 1.20
 # Submodule attribute names of vision towers / projectors that are idle on text-only batches.
 _VISION_SUBMODULE_NAMES = ("vision_tower", "visual", "multi_modal_projector", "mm_projector")
 
@@ -113,28 +113,37 @@ class AdaptiveMemoryController:
         torch.cuda.reset_peak_memory_stats(device)
 
         probe_layer = self._layers[-1]
-        mem_before: list[int] = []
+        original_forward = probe_layer.forward
+        param_ptrs = {p.data_ptr() for p in probe_layer.parameters()}
+        seen_ptrs: set[int] = set()
 
-        def pre_hook(_module, _args):
+        def pack_hook(tensor: torch.Tensor) -> torch.Tensor:
+            if tensor.is_cuda:
+                ptr = tensor.data_ptr()
+                if ptr not in param_ptrs and ptr not in seen_ptrs:
+                    seen_ptrs.add(ptr)
+                    self._probe_layer_bytes += tensor.numel() * tensor.element_size()
+            return tensor
+
+        def unpack_hook(tensor: torch.Tensor) -> torch.Tensor:
+            return tensor
+
+        def probed_forward(*args, **kwargs):
             if torch.is_grad_enabled():
-                mem_before.clear()
-                mem_before.append(torch.cuda.memory_allocated(device))
+                seen_ptrs.clear()
+                self._probe_layer_bytes = 0
+                with torch.autograd.graph.saved_tensors_hooks(pack_hook, unpack_hook):
+                    return original_forward(*args, **kwargs)
+            return original_forward(*args, **kwargs)
 
-        def post_hook(_module, _args, _out):
-            if torch.is_grad_enabled() and mem_before:
-                delta = torch.cuda.memory_allocated(device) - mem_before[0]
-                if delta > self._probe_layer_bytes:
-                    self._probe_layer_bytes = delta
-
-        h1 = probe_layer.register_forward_pre_hook(pre_hook)
-        h2 = probe_layer.register_forward_hook(post_hook)
-        self._probe_handle = (h1, h2)
+        probe_layer.forward = probed_forward
+        self._probe_handle = (probe_layer, original_forward)
         self._gc_state = "calibrating"
 
     def _finish_calibration(self, next_tokens: int) -> None:
         if self._probe_handle is not None:
-            for handle in self._probe_handle:
-                handle.remove()
+            probe_layer, original_forward = self._probe_handle
+            probe_layer.forward = original_forward
             self._probe_handle = None
 
         device = next(self._layers[0].parameters()).device
