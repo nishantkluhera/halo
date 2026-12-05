@@ -16,6 +16,7 @@ from trl import SFTTrainer
 from trl.trainer.utils import entropy_from_logits
 
 from halo.distributed.context_parallel.sequence_chunks import cp_local_targets, cp_shift_against_full_labels
+from halo.kernels.fused_lora import install_fused_lora_linear
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 from halo.model_loading.liger.cross_entropy import FusedHeadLossUnavailable, fused_head_loss
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
@@ -156,6 +157,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             # The CP loss is its own mean: HF's num_items_in_batch scaling would inflate it cp_size x.
             self.model_accepts_loss_kwargs = False
         self._configure_distributed_modes()
+        install_fused_lora_linear(self.model)
 
         self._loss_metrics = {"train": WorldMetrics(), "eval": WorldMetrics()}
         gc_kwargs = getattr(self.args, "gradient_checkpointing_kwargs", None) or {}

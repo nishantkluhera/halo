@@ -6,6 +6,7 @@ in measured free GPU memory, and frozen vision-tower offload moves unused vision
 
 from __future__ import annotations
 
+import functools
 import logging
 
 import torch
@@ -14,6 +15,7 @@ import torch.nn as nn
 from torch.distributed.tensor import DTensor
 from transformers.modeling_layers import GradientCheckpointingLayer
 
+from halo.models.gradient_checkpointing import in_backward_pass
 from halo.models.introspection.module_tree import backbone_with_layers, decoder_layers
 from halo.models.introspection.unwrapping import base_transformers_model
 
@@ -108,42 +110,40 @@ class AdaptiveMemoryController:
         if device.type != "cuda":
             self._gc_state = "disabled"
             return
+        probe_layer = self._layers[-1]
+        checkpoint_fn = getattr(probe_layer, "_gradient_checkpointing_func", None)
+        if checkpoint_fn is None:
+            self._gc_state = "disabled"
+            return
         self._planned_tokens = tokens
         self._probe_layer_bytes = 0
         torch.cuda.reset_peak_memory_stats(device)
 
-        probe_layer = self._layers[-1]
-        original_forward = probe_layer.forward
-        param_ptrs = {p.data_ptr() for p in probe_layer.parameters()}
-        seen_ptrs: set[int] = set()
+        def measure_inner(fn, *args, **kwargs):
+            if not in_backward_pass():
+                return fn(*args, **kwargs)
+            before = torch.cuda.memory_allocated(device)
+            out = fn(*args, **kwargs)
+            delta = torch.cuda.memory_allocated(device) - before
+            if delta > self._probe_layer_bytes:
+                self._probe_layer_bytes = delta
+            return out
 
-        def pack_hook(tensor: torch.Tensor) -> torch.Tensor:
-            if tensor.is_cuda:
-                ptr = tensor.data_ptr()
-                if ptr not in param_ptrs and ptr not in seen_ptrs:
-                    seen_ptrs.add(ptr)
-                    self._probe_layer_bytes += tensor.numel() * tensor.element_size()
-            return tensor
+        @functools.wraps(checkpoint_fn)
+        def measuring(fn, *args, **kwargs):
+            return checkpoint_fn(functools.partial(measure_inner, fn), *args, **kwargs)
 
-        def unpack_hook(tensor: torch.Tensor) -> torch.Tensor:
-            return tensor
-
-        def probed_forward(*args, **kwargs):
-            if torch.is_grad_enabled():
-                seen_ptrs.clear()
-                self._probe_layer_bytes = 0
-                with torch.autograd.graph.saved_tensors_hooks(pack_hook, unpack_hook):
-                    return original_forward(*args, **kwargs)
-            return original_forward(*args, **kwargs)
-
-        probe_layer.forward = probed_forward
-        self._probe_handle = (probe_layer, original_forward)
+        probe_layer._gradient_checkpointing_func = measuring
+        early_stop = torch.utils.checkpoint.set_checkpoint_early_stop(False)
+        early_stop.__enter__()
+        self._probe_handle = (probe_layer, checkpoint_fn, early_stop)
         self._gc_state = "calibrating"
 
     def _finish_calibration(self, next_tokens: int) -> None:
         if self._probe_handle is not None:
-            probe_layer, original_forward = self._probe_handle
-            probe_layer.forward = original_forward
+            probe_layer, checkpoint_fn, early_stop = self._probe_handle
+            probe_layer._gradient_checkpointing_func = checkpoint_fn
+            early_stop.__exit__(None, None, None)
             self._probe_handle = None
 
         device = next(self._layers[0].parameters()).device
