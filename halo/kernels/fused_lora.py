@@ -12,7 +12,6 @@ from typing import Any
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.distributed.tensor import DTensor
 
 _FUSED_LORA_MARKER = "_halo_fused_lora"
 
@@ -88,7 +87,11 @@ def _supports_fused_lora_call(module: nn.Module, x: torch.Tensor) -> tuple[nn.Li
     base_weight = base_layer.weight
     lora_a = lora_a_map[adapter]
     lora_b = lora_b_map[adapter]
-    if isinstance(base_weight, DTensor) or isinstance(lora_a.weight, DTensor) or isinstance(lora_b.weight, DTensor):
+    if not (
+        type(base_weight.data) is torch.Tensor
+        and type(lora_a.weight.data) is torch.Tensor
+        and type(lora_b.weight.data) is torch.Tensor
+    ):
         return None
     if not (x.dtype == base_weight.dtype == lora_a.weight.dtype == lora_b.weight.dtype):
         return None
