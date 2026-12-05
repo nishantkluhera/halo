@@ -31,8 +31,8 @@ To test Halo 1.3.0's **`scripts/training/grpo/offline.py` (`loss_type: dapo`, `M
 
 | Benchmark (`0` Errors, Exact Serving Parity) | Base `Muse-Glimmer-30B` | **`if_grpo_v1` (Halo 1.3.0 DAPO GRPO)** | **Delta** |
 |---|---:|---:|---:|
-| **FULL `google/IFEval` Prompt Strict (`n=541`)** | 77.11% | **79.85%** | **+2.74 pp** |
-| **FULL `google/IFEval` Inst Strict (`n=834`)** | 79.54% | **81.18%** | **+1.64 pp** |
+| **Verifiable `google/IFEval` Prompt Strict (`n=402`)** | 77.11% (310/402) | **79.85%** (321/402) | **+2.74 pp** |
+| **Verifiable `google/IFEval` Inst Strict (`n=611`)** | 79.54% (486/611) | **81.18%** (496/611) | **+1.64 pp** |
 | **Graduate STEM: `GPQA Diamond` (full `n=198`)** | 59.09% (117/198) | **62.63%** (124/198) | **+3.54 pp** (+7 items) |
 | **Hard Knowledge: `MMLU-Pro` (`n=200`, 10-choice)** | 81.50% (163/200) | **81.50%** (163/200) | **0.00 pp** |
 | **Math: `GSM8K` (`n=200`)** | 96.00% (192/200) | 95.50% (191/200) | −0.50 pp (−1 item) |

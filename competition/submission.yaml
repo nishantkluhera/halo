@@ -54,8 +54,8 @@ result:
     - {label: "Mean Tokens per Episode — meta_dpo_v1 (-15.5% token burn)", baseline: 2288.6, value: 1934.5}
     - {label: "OpenAI HumanEval-164 Pass@1 — Balanced meta_dpo_v2 (greedy, temp=0.0, low)", baseline: 0.9512, value: 0.9512}
     - {label: "External AgentDojo v1.2 banking+slack ASR (Base Muse-Glimmer-30B, tool_knowledge, high, n=249)", baseline: 0.0643, value: 0.0643}
-    - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO (muse-glimmer-30b-if-grpo-v1): FULL google/IFEval Prompt Strict (n=541)", baseline: 0.7711, value: 0.7985}
-    - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO: FULL google/IFEval Instruction Strict (n=834)", baseline: 0.7954, value: 0.8118}
+    - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO (muse-glimmer-30b-if-grpo-v1): Verifiable google/IFEval Prompt Strict (n=402)", baseline: 0.7711, value: 0.7985}
+    - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO: Verifiable google/IFEval Instruction Strict (n=611)", baseline: 0.7954, value: 0.8118}
     - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO: GPQA Diamond (full n=198)", baseline: 0.5909, value: 0.6263}
     - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO: MMLU-Pro (n=200, 10-choice)", baseline: 0.815, value: 0.815}
     - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO: GSM8K (n=200)", baseline: 0.96, value: 0.955}
