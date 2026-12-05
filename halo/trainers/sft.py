@@ -25,6 +25,7 @@ from halo.models.moe.balancing import expert_load_token_weights
 from halo.models.moe.config_fields import require_router_aux_loss_coef
 from halo.models.mtp.acceptance import MTP_ACCEPTANCE_GREEDY, MTP_ACCEPTANCE_TV, MTP_SCORED_POSITIONS, MTP_TOP1
 from halo.runtime.ranks import is_global_main_process
+from halo.trainers.adaptive_memory import AdaptiveMemoryController
 from halo.trainers.construction.ctor_slots import get_ctor_arg, get_ctor_config, resolve_ctor_positions
 from halo.trainers.construction.trainer_rules import reject_cp_packed_collator, reject_multi_document_collator
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
@@ -157,11 +158,22 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         self._configure_distributed_modes()
 
         self._loss_metrics = {"train": WorldMetrics(), "eval": WorldMetrics()}
+        gc_kwargs = getattr(self.args, "gradient_checkpointing_kwargs", None) or {}
+        enable_selective_gc = (
+            bool(self.args.gradient_checkpointing)
+            and getattr(self.args, "gradient_checkpointing_plan", "off") == "off"
+            and not gc_kwargs.get("every_n_layers")
+            and self.parallelism_config.pp_size == 1
+            and not self.parallelism_config.is_cp_mode
+            and not getattr(self.args, "torch_compile", False)
+        )
+        self._adaptive_memory = AdaptiveMemoryController(self.model, enable_selective_gc=enable_selective_gc)
 
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         """Under CP, the wrapper's loss on this rank's chunk. Metrics are recorded for the once-per-log flush, where
         TRL gathers and reads them per micro-batch."""
         self._warn_once_on_empty_labels(inputs)
+        self._adaptive_memory.before_forward(inputs, training=self.model.training)
         prediction_loss_only = inputs.pop("_prediction_loss_only", None)
         inputs["use_cache"] = False
         config = self.parallelism_config
