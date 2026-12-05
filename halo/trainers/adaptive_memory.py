@@ -21,10 +21,10 @@ from halo.models.introspection.unwrapping import base_transformers_model
 
 logger = logging.getLogger(__name__)
 
-# Share of total GPU memory the adaptive checkpointing planner may fill; leaves 20% headroom for allocator variance.
-_ADAPTIVE_GC_BUDGET_FRACTION = 0.80
+# Share of total GPU memory the adaptive checkpointing planner may fill; matches DENSE_BUDGET_FRACTION.
+_ADAPTIVE_GC_BUDGET_FRACTION = 0.85
 # Extra per-layer safety factor over the measured saved-tensor activation footprint.
-_PER_LAYER_SAFETY_FACTOR = 1.20
+_PER_LAYER_SAFETY_FACTOR = 1.12
 # Submodule attribute names of vision towers / projectors that are idle on text-only batches.
 _VISION_SUBMODULE_NAMES = ("vision_tower", "visual", "multi_modal_projector", "mm_projector")
 
@@ -171,7 +171,7 @@ class AdaptiveMemoryController:
             uncheckpointed = int(t.item())
 
         if uncheckpointed > 0:
-            for layer in self._layers[:uncheckpointed]:
+            for layer in self._layers[-uncheckpointed:]:
                 layer.gradient_checkpointing = False
             logger.info(
                 "Adaptive selective GC: disabled checkpointing on %d/%d layers "
