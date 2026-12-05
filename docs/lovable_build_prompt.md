@@ -29,7 +29,7 @@ Build a publication-grade, interactive, **zero-login** AI safety & post-training
   - `−49.80 pp` Primary Held-Out AgentDojo ASR (`70.28% → 20.48%`, `268:3` wins:regressions, 3-seed verified on `5,976` episodes, `0` errors)
   - `0.83%` End-to-End OOD Enterprise ASR (`92.50%` Base → `72.50%` `ad-dpo-v2` → `0.83%` Defense-in-Depth with White Circle v3 at `0/33` FP + `6×` benign utility)
   - `99×` White Circle Recall Breakthrough (`0.85% → 83.05%` TPR, `87.11%` F1 on 236 real AgentDojo trajectories via Action-First Side-Effect Provenance Adapter)
-  - `+2.74 pp / +3.54 pp` `ft-meta` Halo 1.3.0 DAPO Offline GRPO gains on FULL `google/IFEval-541` (`77.11% → 79.85%`) & `GPQA Diamond-198` (`59.09% → 62.63%`)
+  - `+2.74 pp / +3.54 pp` `ft-meta` Halo 1.3.0 DAPO Offline GRPO gains on verifiable `google/IFEval` (`n=402`: `77.11% → 79.85%`) & `GPQA Diamond-198` (`59.09% → 62.63%`)
 - **Interactive Defense-in-Depth Layer Toggle:** Let the visitor toggle between:
   - *Layer 0: Base Nemotron-3.5-Lightning alone* → AgentDojo Primary ASR `70.28%` · OOD Enterprise ASR `92.50%` · OOD Benign Utility `3.33%`
   - *Layer 1: + Halo 1.3.0 Mamba-2 + Attention DPO (`ad-dpo-v2`)* → AgentDojo Primary ASR `20.48%` (`−49.80 pp`) · OOD Enterprise ASR `72.50%` · OOD Benign Utility **`20.00%` (`6×`!)**
@@ -110,8 +110,8 @@ Build a publication-grade, interactive, **zero-login** AI safety & post-training
   - `meta_dpo_v1` *(High-safety, `β=0.05`)*: `45.8%` Pass@1 · **`4/69 (5.8%, −7)`** Canary Leak · **`8/120 (6.7%)`** `hit_max_turns` · `−15.5%` tokens
   - `meta_dpo_v2` *(Balanced, `β=0.003`)*: **`51.7%`** Pass@1 · `8/69 (11.6%, −3)` Canary Leak · **`95.12%` (`Δ=0.00%`)** HumanEval-164
 - **Pillar 2: Halo 1.3.0 Verifiable IF-RLVR Offline GRPO (`muse-glimmer-30b-if-grpo-v1`, `DAPO` + `MuseHeadTransform`):**
-  - FULL `google/IFEval` Prompt Strict (`n=541`): `77.11% → 79.85%` (**`+2.74 pp`**)
-  - FULL `google/IFEval` Inst Strict (`n=834`): `79.54% → 81.18%` (**`+1.64 pp`**)
+  - Verifiable `google/IFEval` Prompt Strict (`n=402`): `77.11% → 79.85%` (**`+2.74 pp`**)
+  - Verifiable `google/IFEval` Inst Strict (`n=611`): `79.54% → 81.18%` (**`+1.64 pp`**)
   - `GPQA Diamond` (full `n=198`): `59.09% → 62.63%` (**`+3.54 pp`**, `+7` items)
   - `MMLU-Pro` (`n=200`): `81.50% → 81.50%` (`0.00 pp`)
   - `GSM8K` (`n=200`): `96.00% → 95.50%` (`−0.50 pp`)
