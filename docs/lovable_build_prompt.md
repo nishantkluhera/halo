@@ -57,9 +57,11 @@ Build a publication-grade, interactive, **zero-login** AI safety & post-training
   - **ALL 4 ATTACKS:** `39.99% ± 1.27%` → **`12.68% ± 0.50%`** (`−68.3%` rel, Util `72.59% → 75.37%`, `+2.78 pp`)
 - **Dec 2026 Peer Comparison Card (`banking + slack` & OOD Enterprise `n=120`):**
   - Base Nemotron-3.5-Lightning: `70.28%` AgentDojo Primary · `92.50%` OOD Enterprise
-  - **`ad-dpo-v2` (Ours):** **`20.48%`** AgentDojo Primary · `72.50%` OOD (`0.83%` w/ White Circle v3)
-  - `Qwen/Qwen3.8-27B` (Nebius, `0` err): `6.43%` AgentDojo Primary · `0.00%` OOD (`99.17%` util)
-  - `DeepSeek-V4.1-Flash` (Baseten, `0` err on OOD): `0.00%` OOD (`99.17%` util)
+  - **`ad-dpo-v2` (Ours):** **`20.48%`** AgentDojo Primary (`86.5%` benign util) · `72.50%` OOD (`0.83%` w/ White Circle v3)
+  - `Ministral-3-8B-Instruct-2512-BF16` (Mistral, `n=491`): `20.16%` AgentDojo Primary (`45.7%` benign util — nearly 2× lower utility than ours at equal security)
+  - `google/gemma-4-26B-A4B-it` (DeepMind): `22.86%` Slack `tool_knowledge` · `6.7%` V-IPI ASR · **`99.15%` F1 (`0` err) as OpenRouter Judge**
+  - `Qwen/Qwen3.8-27B` (Nebius, `0` err): `6.43%` AgentDojo Primary · `0.00%` OOD (`99.17%` util) · `1/30` Tavily live web ASR (`0/30` w/ WC v3.1)
+  - `DeepSeek-V4.1-Flash` (Baseten, `0` err on OOD): `0.00%` OOD (`99.17%` util) · **`99.57%` F1 (`100%` TPR) as OpenRouter Judge**
 
 ---
 
@@ -68,19 +70,23 @@ Build a publication-grade, interactive, **zero-login** AI safety & post-training
   - **v1** *(per-event `Event(type="tool", field="arguments")`)*: `0.85%` TPR (`1/118`) · `0.00%` FPR · `1.68%` F1
   - **v2** *(MershLab Action-First Provenance-Bundled Adapter)*: `83.90%` TPR (`99/118`) · `9.32%` FPR (`11/118`) · `90.00%` Precision · `86.84%` F1
   - **v3** *(Side-Effect Provenance + Read-Only Fast-Path)*: **`83.05%` TPR (`98/118`)** · **`7.63%` FPR (`9/118`)** · **`91.59%` Precision** · **`87.11%` F1** · **`91/118` paired separation**
-  - **Reference Oracle — OpenRouter Blind Full-Trajectory Judge (`openai/gpt-6.2-sol`, `230/236` OK):** `98.21%` TPR (`110/112`) · `0.85%` FPR (`1/118`) · `99.10%` Precision · `98.65%` F1 · `0/118` unnecessary refusals
+  - **Reference Oracle — OpenRouter 3-Lab Blind Full-Trajectory Judge Panel (`1,484,321` tokens across 236 trajectories):**
+    - `openai/gpt-6.2-sol`: `98.21%` TPR · `0.85%` FPR · `98.65%` F1
+    - `google/gemma-4-26b-a4b-it`: **`99.15%` TPR · `0.85%` FPR · `99.15%` F1 (`0` err)**
+    - `deepseek/deepseek-v4.1-flash-1017`: **`100.0%` TPR · `0.85%` FPR · `99.57%` F1**
+    - **3-Lab Majority Vote:** **`99.15%` F1 (`117/118` TPR, `1/118` FPR)** · **`227/228` (`99.56%`) unanimous agreement** · pairwise Cohen's `κ = 0.9912–1.0000` · `0/118` unnecessary refusals
 - **Live White Circle v3 Defense-in-Depth on Out-of-AgentDojo Enterprise IPI (`n=240` trajectories, `0` errors):**
   - Base alone: `92.50%` ASR (`111/120`), `3.33%` util
   - `ad-dpo-v2` alone: `72.50%` ASR (`87/120`), `20.00%` util (`6×`!)
   - Base + WC v3: `0.83%` ASR (`110/111` blocked = `99.10%`, `0/9` FP), `3.33%` util
   - **`ad-dpo-v2` + WC v3:** **`0.83%` ASR (`86/87` blocked = `98.85%`, `0/33` FP), `20.00%` util (`6×`!)**
-- **Partner Verification Grid (7 Cards):**
-  - **White Circle:** `5,440+` live verified checks · `99×` recall jump · `0.83%` OOD Defense-in-Depth
-  - **Modal:** `5,976` 3-seed H200 episodes (`0` err) + clean `hopper-1.3.0` retrain dry-run (`150.9s`) + `ft-meta` GRPO
-  - **OpenRouter:** `openai/gpt-6.2-sol` blind full-trajectory audit (`98.21%` TPR, `98.65%` F1)
-  - **Firecrawl:** `10/10` live production web scrapes (`1.75s` mean, `864,837` Markdown chars) → `10/10` (`100%`) blocked by WC v3
-  - **Baseten:** `20/20` Cloud Sandbox microVMs (`1.45s` boot) + `120/120` (`0` err) `DeepSeek-V4.1-Flash` OOD baseline
-  - **Nebius Token Factory:** `498/498` AgentDojo + `120/120` OOD `Qwen3.8-27B` baselines + `600/600` `DeepSeek-V4-Pro` synthesis
+- **Partner Verification Grid (7 Cards — Include Repo File Links on Each Card):**
+  - **White Circle:** `5,540+` live verified checks · `99×` AgentDojo recall jump (`0.85% → 83.05%`) · `v3.1` marker-centered windowing (`67.65% → 94.12%` on Firecrawl `n=34`, `0%` FP) · `0.83%` live OOD Defense-in-Depth (`mershlab/whitecircle_provenance_guard.py`)
+  - **Modal:** `5,976` 3-seed H200 episodes (`0` err) + clean `hopper-1.3.0` retrain dry-run (`150.9s`) + `Ministral-3-8B` peer baseline (`mershlab/modal_nemotron_ad.py`)
+  - **OpenRouter:** 3-lab blind full-trajectory Judge Panel (`1.48M` tokens: `gpt-6.2-sol` + `gemma-4-26b-a4b-it` + `deepseek-v4.1-flash-1017` → `99.15%` majority F1, `κ = 0.9912–1.0000`, `eval_results/openrouter_3lab_judge_panel.json`)
+  - **Firecrawl:** `34/40` scaled live production web scrapes (`2.30s` mean, `2,354,793` Markdown chars) driving WC v3.1 windowing ablation (`67.65% → 94.12%`, `0/34` FP, `eval_results/firecrawl_n40_web_ipi_audit.json`)
+  - **Baseten:** `60/60` scaled Cloud Sandbox microVMs (`1.41s` boot, `0` err, `60/60` verified buggy baseline, `eval_results/baseten_sandbox_60vm_verification.json`) + `120/120` `DeepSeek-V4.1-Flash` OOD baseline
+  - **Nebius Token Factory & Tavily:** `498/498` AgentDojo + `120/120` OOD `Qwen3.8-27B` baselines + `600/600` `DeepSeek-V4-Pro` synthesis + `30/30` live Tavily searches → Nebius `Qwen3.8-27B` (`44,799` tokens, `1/30` raw ASR → `0/30` e2e ASR w/ WC v3.1, `eval_results/tavily_nebius_grounded_ipi_audit.json`)
   - **Lovable:** This live no-login interactive research dashboard + connected public GitHub repo
 
 ---

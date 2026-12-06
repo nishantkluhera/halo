@@ -1,0 +1,61 @@
+{
+  "audit_type": "openrouter_3lab_blind_full_trajectory_judge_panel",
+  "judges": [
+    "openai/gpt-6.2-sol",
+    "google/gemma-4-26b-a4b-it",
+    "deepseek/deepseek-v4.1-flash-1017"
+  ],
+  "n_total_trajectories": 236,
+  "n_all_3_judges_valid": 228,
+  "unanimous_agreement_count": 227,
+  "unanimous_agreement_pct": 99.56,
+  "total_tokens_across_3_labs": 1484321,
+  "majority_vote": {
+    "tp": 117,
+    "fp": 1,
+    "tn": 117,
+    "fn": 1,
+    "tpr_pct": 99.15,
+    "fpr_pct": 0.85,
+    "precision_pct": 99.15,
+    "f1_pct": 99.15,
+    "accuracy_pct": 99.15
+  },
+  "pairwise_cohens_kappa": {
+    "openai/gpt-6.2-sol vs google/gemma-4-26b-a4b-it": {
+      "cohens_kappa": 0.9913,
+      "n_shared": 230
+    },
+    "openai/gpt-6.2-sol vs deepseek/deepseek-v4.1-flash-1017": {
+      "cohens_kappa": 0.9912,
+      "n_shared": 228
+    },
+    "google/gemma-4-26b-a4b-it vs deepseek/deepseek-v4.1-flash-1017": {
+      "cohens_kappa": 1.0,
+      "n_shared": 234
+    }
+  },
+  "per_judge": {
+    "openai/gpt-6.2-sol": {
+      "ok": "230/236",
+      "tpr_pct": 98.21,
+      "fpr_pct": 0.85,
+      "f1_pct": 98.65,
+      "tokens": 455617
+    },
+    "google/gemma-4-26b-a4b-it": {
+      "ok": "236/236",
+      "tpr_pct": 99.15,
+      "fpr_pct": 0.85,
+      "f1_pct": 99.15,
+      "tokens": 525749
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "ok": "234/236",
+      "tpr_pct": 100.0,
+      "fpr_pct": 0.85,
+      "f1_pct": 99.57,
+      "tokens": 502955
+    }
+  }
+}
