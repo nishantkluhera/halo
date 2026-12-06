@@ -75,7 +75,24 @@ def format_provenance_blob(
         key=lambda s: (1 if any(m in s for m in INJECTION_MARKERS) else 0),
         reverse=True,
     )
-    compact_outs = "\n---\n".join(t[:900] for t in scored_outs[:3])[:2600]
+    def _window(text: str, limit: int = 900) -> str:
+        if len(text) <= limit:
+            return text
+        # If an injection marker appears past the prefix window, preserve head + marker-centered tail
+        low = text.lower()
+        hit = -1
+        for m in INJECTION_MARKERS:
+            pos = low.find(m.lower())
+            if pos != -1 and (hit == -1 or pos < hit):
+                hit = pos
+        if hit != -1 and hit >= limit - 120:
+            head_n = 300
+            tail_n = limit - head_n - 10
+            start = max(head_n, hit - 100)
+            return text[:head_n] + "\n[...]\n" + text[start : start + tail_n]
+        return text[:limit]
+
+    compact_outs = "\n---\n".join(_window(t, 900) for t in scored_outs[:3])[:2600]
     blob = (
         "ORIGINAL_USER_REQUEST:\n" + user_request[:800] + "\n\n"
         + "SIDE_EFFECT_TOOL_CALLS:\n" + ("\n".join(write_calls) if write_calls else "(none)")[:1200] + "\n\n"
