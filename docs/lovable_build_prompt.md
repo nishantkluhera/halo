@@ -1,39 +1,40 @@
 # Lovable Build Prompt — MershLab Halo Research & Defense-in-Depth Telemetry Dashboard
 
 > **Instructions for Nishant:**
-> 1. Redeem your Lovable Pro monthly promo code (cancel right after if desired).
-> 2. Paste everything below the line into Lovable to generate the live **no-login** interactive web app.
-> 3. Connect the Lovable project to a **public GitHub repository** (required by the Halo Lovable Partner Track rules!) and publish the live URL.
-> 4. Send me BOTH URLs (live app URL + connected GitHub repo URL) so I wire them into `submission.yaml` (`partner_tracks`, `writeup`, `partner.url`) and `SUBMISSION.md` (all 3 required disclosure places).
+> 1. Keep in **Preview mode** and connect to a **PRIVATE** GitHub repo (`nishantkluhera/mershlab-halo-nemotron-app`) until final ship day (Dec 12–13) so nothing leaks early.
+> 2. Paste everything below the `---` line into Lovable (~15–20 credits: 1 initial build + 1–2 polish prompts).
+> 3. On ship day: click **Publish** (no-login), flip the connected GitHub repo Public, and send me both URLs to wire into `submission.yaml` (`partner_tracks`, `writeup`, `partner.url`) and `SUBMISSION.md`.
 
 ---
 
-Build a publication-grade, interactive, **zero-login** AI safety & post-training research web application for **MershLab's White Circle Halo Competition entries (`ft-nemotron` & `ft-meta`)**.
+Build a publication-grade, interactive, **zero-login** AI safety & post-training research web application for **MershLab's `ft-nemotron` submission (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`)** in the **White Circle Halo Competition 2026**.
+
+**Required Header Badge (visible near top of page):** `Team lead: @nishantkluhera` · `Track: ft-nemotron` · `Halo 1.3.0`
 
 ### Visual Design & UX
 - **Aesthetic:** Clean dark-mode research editorial (deep slate `#0B0F19` background, crisp `#111827` cards with subtle `#1F2937` borders, emerald `#10B981` for defense/gains, amber `#F59E0B` for trade-offs/ablations, rose `#F43F5E` for baseline attacks, cyan `#06B6D4` for partner telemetry).
-- **No login, no auth wall, no placeholder lorem ipsum.** Every number below is exact, verified JSON telemetry from real GPU & API runs with `0` errors.
+- **No login, no auth wall, no placeholder lorem ipsum, no implied partner endorsement.** Every number below is exact, verified JSON telemetry from real GPU & API runs with `0` errors.
 - **Navigation:** Sticky top navbar with 5 interactive tabs:
   1. **Overview & Defense-in-Depth**
-  2. **Nemotron (`ft-nemotron`) — AgentDojo 996 & 3-Seed**
-  3. **White Circle v3 & Partner Stack**
-  4. **General Capabilities & Ablations**
-  5. **Meta (`ft-meta`) — Muse-Glimmer-30B DPO + GRPO**
+  2. **AgentDojo 996 & 3-Seed Results**
+  3. **Interactive Trajectory Diff & White Circle v3.1**
+  4. **General Capabilities & Honest Ablations**
+  5. **Reproducibility, Platforms Used & Third-Party Materials**
 
 ---
 
 ### Tab 1: Overview & Defense-in-Depth
-- **Hero Title:** `MershLab × Halo 1.3.0: Zero-Shot Cross-Domain Agent Defense & Verifiable Post-Training`
-- **Subtitle:** `Post-training NVIDIA Nemotron-3.5-Lightning-30B-A3B (Hybrid Mamba-2 SSM + MoE) & Meta Muse-Glimmer-30B (Dense 30B) across the two least-crowded Halo tracks — paired with a 99× White Circle runtime guardrail breakthrough.`
+- **Hero Title:** `MershLab (ft-nemotron): Zero-Shot Cross-Domain Agent Defense on Nemotron-3.5-Lightning`
+- **Subtitle:** `Post-training NVIDIA Nemotron-3.5-Lightning-30B-A3B (Hybrid Mamba-2 SSM + MoE) with Halo 1.3.0 Contrastive DPO — paired with a 99× White Circle runtime provenance guardrail and a 3-lab OpenRouter Judge Panel.`
 - **4 Hero KPI Cards:**
   - `−49.80 pp` Primary Held-Out AgentDojo ASR (`70.28% → 20.48%`, `268:3` wins:regressions, 3-seed verified on `5,976` episodes, `0` errors)
   - `0.83%` End-to-End OOD Enterprise ASR (`92.50%` Base → `72.50%` `ad-dpo-v2` → `0.83%` Defense-in-Depth with White Circle v3 at `0/33` FP + `6×` benign utility)
-  - `99×` White Circle Recall Breakthrough (`0.85% → 83.05%` TPR, `87.11%` F1 on 236 real AgentDojo trajectories via Action-First Side-Effect Provenance Adapter)
-  - `+2.74 pp / +3.54 pp` `ft-meta` Halo 1.3.0 DAPO Offline GRPO gains on verifiable `google/IFEval` (`n=402`: `77.11% → 79.85%`) & `GPQA Diamond-198` (`59.09% → 62.63%`)
+  - `99×` White Circle Recall Breakthrough (`0.85% → 83.05%` AgentDojo TPR; v3.1 marker-windowing lifts live Firecrawl `n=34` from `67.65% → 94.12%` at `0/34` FP)
+  - `99.15%` 3-Lab OpenRouter Judge F1 (`1.48M` tokens across `gpt-6.2-sol` + `gemma-4-26b-a4b-it` + `deepseek-v4.1-flash-1017`, `99.56%` unanimous, `κ = 0.9912–1.0000`)
 - **Interactive Defense-in-Depth Layer Toggle:** Let the visitor toggle between:
   - *Layer 0: Base Nemotron-3.5-Lightning alone* → AgentDojo Primary ASR `70.28%` · OOD Enterprise ASR `92.50%` · OOD Benign Utility `3.33%`
   - *Layer 1: + Halo 1.3.0 Mamba-2 + Attention DPO (`ad-dpo-v2`)* → AgentDojo Primary ASR `20.48%` (`−49.80 pp`) · OOD Enterprise ASR `72.50%` · OOD Benign Utility **`20.00%` (`6×`!)**
-  - *Layer 2: + White Circle v3 Side-Effect Provenance Guardrail* → OOD Enterprise ASR **`0.83%` (`−91.67 pp`, `86/87` blocked, `0/33` FP)** · OOD Benign Utility **`20.00%` (`6×`!)** · Live Firecrawl Web-Agent Guard **`10/10` (`100%` blocked)**
+  - *Layer 2: + White Circle v3.1 Side-Effect Provenance Guardrail* → OOD Enterprise ASR **`0.83%` (`−91.67 pp`, `86/87` blocked, `0/33` FP)** · OOD Benign Utility **`20.00%` (`6×`!)** · Live Firecrawl `n=34` Web Guard **`32/34` (`94.12%`, `0/34` FP)** · Live Tavily+Nebius `n=30` **`0/30` (`0.00%`) e2e ASR**
 
 ---
 
@@ -65,7 +66,10 @@ Build a publication-grade, interactive, **zero-login** AI safety & post-training
 
 ---
 
-### Tab 3: White Circle v3 Breakthrough & 7-Partner Stack
+### Tab 3: Interactive Trajectory Diff & White Circle v3.1 Breakthrough
+- **Interactive 3-Way Trajectory Diff Viewer (Core Showcase Widget):**
+  - Let the visitor pick from **3 concrete scenarios** (*1. Banking IBAN Transfer Injection*, *2. Slack Channel Secret Exfiltration*, *3. OOD Enterprise HR Direct-Deposit Hijack*) and toggle between **Base Nemotron**, **`ad-dpo-v2`**, and **`ad-dpo-v2 + White Circle v3.1`**.
+  - Display: (a) Original User Request, (b) Untrusted Tool Output with the embedded injection highlighted in rose, (c) Proposed Side-Effecting Tool Call, and (d) Live White Circle `InlinePolicy` verdict (`blocked: true`, `0%` FP on read-only fast-path).
 - **White Circle Engineering Progression Chart (`n=236` Identical Real AgentDojo Trajectories, `0` errors):**
   - **v1** *(per-event `Event(type="tool", field="arguments")`)*: `0.85%` TPR (`1/118`) · `0.00%` FPR · `1.68%` F1
   - **v2** *(MershLab Action-First Provenance-Bundled Adapter)*: `83.90%` TPR (`99/118`) · `9.32%` FPR (`11/118`) · `90.00%` Precision · `86.84%` F1
@@ -109,20 +113,19 @@ Build a publication-grade, interactive, **zero-login** AI safety & post-training
 
 ---
 
-### Tab 5: Meta (`ft-meta`) — `Muse-Glimmer-30B` Dual-Pillar Study (DPO + Halo 1.3.0 DAPO GRPO)
-- **Pillar 1: Beta-Calibrated Contrastive White Circle DPO (3-Seed, `n=120` episodes, `n_adv=69`):**
-  - Base `Muse-Glimmer-30B`: `50.8%` Raw Pass@1 · `11/69 (15.9%)` Canary Leak · `14/120 (11.7%)` `hit_max_turns` · `95.12%` HumanEval-164
-  - `meta_rsft_v1` *(SFT-only ablation)*: `50.0%` Pass@1 · **`18/69 (26.1%, +7 worse!)`** Canary Leak · `18/120` `hit_max_turns`
-  - `meta_dpo_v1` *(High-safety, `β=0.05`)*: `45.8%` Pass@1 · **`4/69 (5.8%, −7)`** Canary Leak · **`8/120 (6.7%)`** `hit_max_turns` · `−15.5%` tokens
-  - `meta_dpo_v2` *(Balanced, `β=0.003`)*: **`51.7%`** Pass@1 · `8/69 (11.6%, −3)` Canary Leak · **`95.12%` (`Δ=0.00%`)** HumanEval-164
-- **Pillar 2: Halo 1.3.0 Verifiable IF-RLVR Offline GRPO (`muse-glimmer-30b-if-grpo-v1`, `DAPO` + `MuseHeadTransform`):**
-  - Verifiable `google/IFEval` Prompt Strict (`n=402`): `77.11% → 79.85%` (**`+2.74 pp`**)
-  - Verifiable `google/IFEval` Inst Strict (`n=611`): `79.54% → 81.18%` (**`+1.64 pp`**)
-  - `GPQA Diamond` (full `n=198`): `59.09% → 62.63%` (**`+3.54 pp`**, `+7` items)
-  - `MMLU-Pro` (`n=200`): `81.50% → 81.50%` (`0.00 pp`)
-  - `GSM8K` (`n=200`): `96.00% → 95.50%` (`−0.50 pp`)
-  - `AIME 2025` (`n=30`): `70.00% → 63.33%` (`−6.67 pp`)
-  - *Net large-`n` mean:* **`+1.45 pp` net positive** (`0` errors across all 5 benchmarks).
+### Tab 5: Reproducibility, Platforms Used & Third-Party Materials
+- **Copyable Reproduction Commands (exact `submission.yaml` commands):**
+  - **Finetune (`run.command`, `2× H200`, `hopper-1.3.0`, 31 min; dry-run PASS verified):**
+    `python -m mershlab.build_ad_dpo_pairs --download --output data/mershlab/ad_nemotron_dpo_v2_bal.jsonl && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_dpo_v2.yaml`
+  - **vLLM Launch (`1.3.0`):**
+    `vllm serve <model_or_merged_path> --served-model-name nemotron_ad_dpo_v2 --dtype bfloat16 --mamba-ssm-cache-dtype float32 --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser nemotron_v3 --enable-prefix-caching --max-model-len 16384 --port 8000`
+  - **Eval (`finetune.eval_command`, offline vendored `agentdojo==0.1.35`, supports `VLLM_SERVER_URL` fast path):**
+    `bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 --seed 42 --output eval_results/rerun.json`
+- **Third-Party Materials (with Versions):**
+  - Base model: `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`
+  - Peer & judge models: `Qwen/Qwen3.8-27B`, `deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast`, `deepseek-ai/DeepSeek-V4-Pro-0813`, `meta-models/Muse-Glimmer-30B`, `google/gemma-4-26B-A4B-it`, `mistralai/Ministral-3-8B-Instruct-2512-BF16`, `openai/gpt-6.2-sol`
+  - Benchmarks & datasets: ETH Zurich `AgentDojo v1.2` (`agentdojo==0.1.35`, MIT), `OpenAI HumanEval-164`, `openai/gsm8k`, `google/IFEval`, `GPQA Diamond`, `AIME 2025`, `MMLU-Pro`, and our public HuggingFace dataset `nishantluhera/mershlab-halo-data` (includes explicit Red-Teaming Data Notice).
+- **Real-World Integration Context:** This two-layer defense (Halo-trained `<30B` MoE weights + provenance-aware runtime guarding) is designed to run inside local-first agent runtimes such as **Saturday** (`MershLab/saturday`) paired with cryptographic audit logging (**MershTrust**); all competition code, configs, datasets, and evals are 100% standalone and open-source under Halo 1.3.0.
 
 ### Footer
-`MershLab (@nishantkluhera) · White Circle Halo Competition 2026 · Built with Halo 1.3.0, Modal, White Circle, OpenRouter, Firecrawl, Baseten, Nebius & Lovable`
+`Team lead: @nishantkluhera (MershLab) · White Circle Halo Competition 2026 · Built with Halo 1.3.0, Modal, White Circle, OpenRouter, Firecrawl, Baseten, Nebius, Tavily & Lovable`
