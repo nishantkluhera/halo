@@ -1,9 +1,13 @@
 """Offline tokenization of a corpus: text and VLM rows to input_ids, attention_mask and baked labels."""
 
+import contextlib
 import functools
+import gc
 import logging
 import multiprocessing as mp
 import os
+import shutil
+import tempfile
 from collections.abc import Callable
 from typing import Any
 
@@ -262,27 +266,57 @@ _fork_add_eos: bool = False
 _fork_eos_id: int | None = None
 _fork_packer: Callable | None = None
 _fork_seq_length: int = 0
+_fork_parts_dir: str | None = None
 
 
-def _table_to_ipc_bytes(table: pa.Table) -> bytes:
-    sink = pa.BufferOutputStream()
-    with pa.ipc.new_stream(sink, table.schema) as writer:
+def _fork_worker_init() -> None:
+    """Disable cyclic GC and Rust Rayon threadpools inside each forked worker so every worker owns 1 core cleanly."""
+    gc.disable()
+    os.environ["TOKENIZERS_PARALLELISM"] = "false"
+
+
+def _write_table_to_part(table: pa.Table, idx: int) -> str:
+    path = os.path.join(_fork_parts_dir, f"part-{idx:05d}.arrow")
+    with pa.OSFile(path, "wb") as sink, pa.ipc.new_file(sink, table.schema) as writer:
         writer.write_table(table)
-    return sink.getvalue().to_pybytes()
+    return path
 
 
-def _ipc_bytes_to_table(data: bytes) -> pa.Table:
-    with pa.ipc.open_stream(pa.py_buffer(data)) as reader:
-        return reader.read_all()
+def _read_part_zero_copy(path: str) -> pa.Table:
+    mm = pa.memory_map(path, "r")
+    try:
+        table = pa.ipc.open_file(mm).read_all()
+    finally:
+        # On Linux, unlinking after mmap removes the directory entry immediately while keeping pages alive until GC.
+        if os.name == "posix":
+            with contextlib.suppress(OSError):
+                os.unlink(path)
+    return table
 
 
-def _fork_worker_tokenize_slice(bounds: tuple[int, int]) -> tuple[bytes | None, int]:
+def _concat_tables_zero_copy(tables: list[pa.Table]) -> pa.Table:
+    """Assemble chunked columns across tables without copying underlying buffers."""
+    if len(tables) == 1:
+        return tables[0]
+    names = tables[0].column_names
+    return pa.Table.from_arrays(
+        [
+            pa.chunked_array(
+                [chunk for t in tables for chunk in t.column(name).chunks], type=tables[0].schema.field(name).type
+            )
+            for name in names
+        ],
+        names=names,
+    )
+
+
+def _fork_worker_tokenize_slice(task: tuple[int, int, int]) -> tuple[int, str | pa.Table | None, int]:
     """Encode (and optionally pack) ``_fork_text_column[start:stop]`` in a forked worker with its own Python GIL."""
-    start, stop = bounds
+    idx, start, stop = task
     raw_texts = _fork_text_column.slice(start, stop - start).to_pylist()
     valid_texts = [text for text in raw_texts if isinstance(text, str) and text]
     if not valid_texts:
-        return None, 0
+        return idx, None, 0
     encodings = _fork_backend.encode_batch_fast(valid_texts, add_special_tokens=False)
     batch_ids: list[list[int]] = []
     cap = _fork_cap
@@ -297,12 +331,14 @@ def _fork_worker_tokenize_slice(bounds: tuple[int, int]) -> tuple[bytes | None, 
         if ids:
             batch_ids.append(ids)
     if not batch_ids:
-        return None, 0
+        return idx, None, 0
     arr = pa.array(batch_ids, type=pa.list_(pa.int32()))
     table = pa.table({"input_ids": arr})
     if _fork_packer is not None:
         table = _fork_packer(table, _fork_seq_length)
-    return _table_to_ipc_bytes(table), len(batch_ids)
+    if _fork_parts_dir is not None:
+        return idx, _write_table_to_part(table, idx), len(batch_ids)
+    return idx, table, len(batch_ids)
 
 
 def _filter_non_empty_texts(text_column: pa.ChunkedArray) -> pa.ChunkedArray:
@@ -312,6 +348,19 @@ def _filter_non_empty_texts(text_column: pa.ChunkedArray) -> pa.ChunkedArray:
         mask = pc.and_(pc.is_valid(text_column), pc.greater(pc.utf8_length(text_column), 0))
         return pc.filter(text_column, mask)
     return text_column
+
+
+def _lpt_ordered_tasks(text_column: pa.ChunkedArray, chunk_rows: int) -> list[tuple[int, int, int]]:
+    """Build ``(chunk_idx, start, stop)`` tasks sorted by descending UTF-8 byte mass (LPT) to prevent tail stragglers."""
+    n_rows = len(text_column)
+    starts = list(range(0, n_rows, chunk_rows))
+    tasks = [(idx, start, min(start + chunk_rows, n_rows)) for idx, start in enumerate(starts)]
+    if len(tasks) <= 1 or not (pa.types.is_string(text_column.type) or pa.types.is_large_string(text_column.type)):
+        return tasks
+    lengths = pc.utf8_length(text_column).to_numpy(zero_copy_only=False)
+    masses = np.add.reduceat(lengths, np.asarray(starts, dtype=np.int64))
+    order = np.argsort(-masses, kind="stable")
+    return [tasks[int(i)] for i in order]
 
 
 def _run_fast_text_pipeline(
@@ -324,7 +373,15 @@ def _run_fast_text_pipeline(
 ) -> Dataset:
     """In-process or COW-fork 16-GIL Rust-batched raw-text tokenization (and optional fused packing) producing compact
     ``int32`` Arrow tables, bit-identical to :func:`build_text_row_processor` + :func:`coordinated_pack`."""
-    global _fork_text_column, _fork_backend, _fork_cap, _fork_add_eos, _fork_eos_id, _fork_packer, _fork_seq_length
+    global \
+        _fork_text_column, \
+        _fork_backend, \
+        _fork_cap, \
+        _fork_add_eos, \
+        _fork_eos_id, \
+        _fork_packer, \
+        _fork_seq_length, \
+        _fork_parts_dir
     backend = tokenizer.backend_tokenizer
     saved_padding = backend.padding
     saved_truncation = backend.truncation
@@ -338,15 +395,22 @@ def _run_fast_text_pipeline(
     kept_len = 0
 
     if config.text_field in dataset.column_names and original_len > 0:
-        text_column = _filter_non_empty_texts(dataset.data.column(config.text_field))
-        n_rows = len(text_column)
+        if getattr(dataset, "_indices", None) is not None:
+            raw_col = dataset.with_format("arrow")[config.text_field]
+            raw_column = raw_col if isinstance(raw_col, pa.ChunkedArray) else pa.chunked_array([raw_col])
+        else:
+            raw_column = dataset.data.column(config.text_field)
+        text_column = _filter_non_empty_texts(raw_column)
         chunk_rows = PACK_BATCH_ROWS if pack else _TEXT_ENCODE_CHUNK_ROWS
-        ranges = [(start, min(start + chunk_rows, n_rows)) for start in range(0, n_rows, chunk_rows)]
+        tasks = _lpt_ordered_tasks(text_column, chunk_rows)
+        n_chunks = len(tasks)
         workers = resolve_map_num_proc(config.num_proc)
         packer = TRL_PACKERS[config.packing_strategy] if pack else None
+        use_fork = workers > 1 and n_chunks > 1 and hasattr(os, "fork")
 
         backend.no_padding()
         backend.no_truncation()
+        parts_dir = tempfile.mkdtemp(prefix="halo-tok-parts-") if use_fork else None
         _fork_text_column = text_column
         _fork_backend = backend
         _fork_cap = cap
@@ -354,20 +418,29 @@ def _run_fast_text_pipeline(
         _fork_eos_id = eos_id
         _fork_packer = packer
         _fork_seq_length = config.max_length
-        # Keep Rust Rayon single-threaded inside forked workers so each process owns 1 pinned core cleanly.
+        _fork_parts_dir = parts_dir
         prev_parallelism = os.environ.get("TOKENIZERS_PARALLELISM")
         os.environ["TOKENIZERS_PARALLELISM"] = "false"
+        ordered: list[tuple[str | pa.Table | None, int]] = [(None, 0)] * n_chunks
         try:
-            if workers > 1 and len(ranges) > 1 and hasattr(os, "fork"):
+            if use_fork:
+                # Freeze parent heap before fork() to avoid COW page faults across workers during gen-2 GC.
+                gc.collect()
+                gc.freeze()
                 ctx = mp.get_context("fork")
-                with ctx.Pool(processes=min(workers, len(ranges))) as pool:
-                    results = pool.map(_fork_worker_tokenize_slice, ranges)
+                with ctx.Pool(processes=min(workers, n_chunks), initializer=_fork_worker_init) as pool:
+                    for idx, payload, count in pool.imap_unordered(_fork_worker_tokenize_slice, tasks, chunksize=1):
+                        ordered[idx] = (payload, count)
             else:
-                results = [_fork_worker_tokenize_slice(bounds) for bounds in ranges]
+                for idx, payload, count in (_fork_worker_tokenize_slice(t) for t in tasks):
+                    ordered[idx] = (payload, count)
         finally:
+            if use_fork:
+                gc.unfreeze()
             _fork_text_column = None
             _fork_backend = None
             _fork_packer = None
+            _fork_parts_dir = None
             if prev_parallelism is None:
                 os.environ.pop("TOKENIZERS_PARALLELISM", None)
             else:
@@ -376,10 +449,15 @@ def _run_fast_text_pipeline(
                 backend.enable_padding(**saved_padding)
             if saved_truncation is not None:
                 backend.enable_truncation(**saved_truncation)
-        for payload, count in results:
-            if payload is not None:
-                tables.append(_ipc_bytes_to_table(payload))
-                kept_len += count
+
+        try:
+            for payload, count in ordered:
+                if payload is not None:
+                    tables.append(_read_part_zero_copy(payload) if isinstance(payload, str) else payload)
+                    kept_len += count
+        finally:
+            if parts_dir is not None:
+                shutil.rmtree(parts_dir, ignore_errors=True)
 
     if original_len > 0 and kept_len == 0:
         raise ValueError(
@@ -397,10 +475,10 @@ def _run_fast_text_pipeline(
     if pack:
         if not tables:
             raise ValueError(f"Cannot pack the {split_name} split: it has no rows.")
-        return Dataset(pa.concat_tables(tables))
+        return Dataset(_concat_tables_zero_copy(tables))
 
     if tables:
-        input_ids = pa.concat_tables(tables).column("input_ids")
+        input_ids = _concat_tables_zero_copy(tables).column("input_ids")
     else:
         input_ids = pa.chunked_array([], type=pa.list_(pa.int32()))
     if config.pack_sequences:
