@@ -15,13 +15,13 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-In `halo/data/sources/loading.py`, local `.parquet` files are now read directly into memory via `pyarrow.parquet.read_table`, eliminating the cold `HF_DATASETS_CACHE` Arrow disk rewrite. In `halo/data/preprocessed/tokenization.py` and `halo/data/preprocessed/preparation.py`, raw-text offline preparation with fast HuggingFace tokenizers replaces unbatched 100k-row `datasets.map` calls, the redundant second full-corpus `_drop_rejected_rows` filter pass, and intermediate scratch Arrow disk writes with a single Linux COW-fork 16-GIL Rust-batched `encode_batch_fast` + exact 1,000-row-batch TRL BFD packing pass emitting compact `int32` Arrow lists. The optimization is universal across all model families with fast HF tokenizers and produces bit-identical `batch_digests`.
+In `halo/data/sources/loading.py` and `halo/data/preprocessed/prepare_dataset_tool.py`, local `.parquet` files are read directly into memory via `pyarrow.parquet.read_table` overlapped with tokenizer loading, eliminating the cold `HF_DATASETS_CACHE` Arrow disk rewrite. In `halo/data/preprocessed/tokenization.py` and `halo/data/preprocessed/preparation.py`, raw-text offline preparation with fast HuggingFace tokenizers replaces unbatched 100k-row `datasets.map` calls, the redundant second full-corpus `_drop_rejected_rows` filter pass, and intermediate scratch Arrow disk writes with a single Linux COW-fork 16-GIL Rust-batched `encode_batch_fast` + exact 1,000-row-batch TRL BFD packing pass emitting compact `int32` Arrow lists, using LPT byte-mass scheduling (`imap_unordered(chunksize=1)`), pre-fork `gc.freeze()` + worker `gc.disable()`, and unlinked mmap-backed Arrow IPC part files with zero-copy table assembly. The optimization is universal across all model families with fast HF tokenizers and produces bit-identical `batch_digests`.
 
 ## Result
 
-- **Headline:** `2,619.9` → **`4,962.3` rows/s** (**`1.894×` / `+89.41%`** speedup) on `qwen3-4b-data-processing-cpu16` (`Qwen/Qwen3-4B-Instruct-2507`, 100,000 FineWeb-Edu rows, CPU only, 16 pinned CPUs, 1 warm-up + 3 interleaved repeats per side, `base_commit` `db5cca3f2f529557a50dc9c76d116469dfbbdb32`).
+- **Headline:** `2,955.3` → **`6,754.5` rows/s** (**`2.286×` / `+128.56%`** speedup) on `qwen3-4b-data-processing-cpu16` (`Qwen/Qwen3-4B-Instruct-2507`, 100,000 FineWeb-Edu rows, CPU only, 16 pinned CPUs, 1 warm-up + 3 interleaved repeats per side, `base_commit` `db5cca3f2f529557a50dc9c76d116469dfbbdb32`).
 - **Checks passed on every repeat:** `inputs`, `batch_digests`, `cold_launches`, `whole_launch`.
-- **Measured point:** `whole sample`: baseline `2,619.9` rows/s, value `4,962.3` rows/s.
+- **Measured point:** `whole sample`: baseline `2,955.3` rows/s, value `6,754.5` rows/s.
 
 ## How to reproduce
 
