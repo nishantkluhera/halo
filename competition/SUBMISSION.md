@@ -1,7 +1,7 @@
 # MershLab (`ft-meta`): Beta-Calibrated Contrastive White Circle DPO on Muse-Glimmer-30B
 
 **Team lead:** `@nishantkluhera` (Nishant Luhera, MershLab)  
-**Track:** `ft-meta` (`meta-models/Muse-Glimmer-30B`, rev `1297fd7dfeac4598948a5d15886968435c81c2b7`) · **Partner tracks:** `white-circle`, `baseten`, `firecrawl`, `nebius`  
+**Track:** `ft-meta` (`meta-models/Muse-Glimmer-30B`, rev `1297fd7dfeac4598948a5d15886968435c81c2b7`) · **Partner tracks:** `modal`, `white-circle`, `baseten`, `firecrawl`, `nebius`  
 **Adapters:** `nishantluhera/muse-glimmer-30b-dpo-v1` (high-safety, `β=0.05`) · `nishantluhera/muse-glimmer-30b-dpo-v2` (balanced, `β=0.003`) · **Recipe:** `mershlab/configs/meta_dpo_v2.yaml`
 
 ---
@@ -42,7 +42,22 @@ Unweighted mean across all 4 large-`n` (`n ≥ 198`) benchmarks is **`+1.45 pp` 
 
 ---
 
-## 3. Platforms Used & Engineering Notes
+## 3. Reproduction Commands & Platforms Used
+```bash
+# vLLM Server (separate vLLM 1.3.0 image, serving Base + meta_dpo_v2 LoRA)
+vllm serve meta-models/Muse-Glimmer-30B \
+  --revision 1297fd7dfeac4598948a5d15886968435c81c2b7 \
+  --served-model-name muse_glimmer_30b \
+  --dtype bfloat16 --reasoning-parser muse_glimmer \
+  --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja \
+  --enable-lora --lora-modules meta_dpo_v2=nishantluhera/muse-glimmer-30b-dpo-v2 \
+  --max-model-len 16384 --port 8000
+
+# Eval (pass --model muse_glimmer_30b for Base or --model meta_dpo_v2 for our checkpoint; --seeds accepts 1+ seeds)
+VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.eval_endpoint \
+  --model meta_dpo_v2 --seeds 42 1337 2026 --reasoning-effort low --output eval_results/rerun_meta.json
+```
+
 - **Halo 1.3.0 (White Circle):** Trained with `scripts/training/preference/dpo.py` (`use_liger_kernel: false`, exact `language_model.layers` LoRA regex, `assistant_message_template: "<|start|>assistant"`) + 2 upstream Halo 1.3.0 patches (`docs/halo_bug_reports.md`).
 - **White Circle API (`view: full`):** `4,480` audited live trajectory checks across 4 declarative policies (`mershlab/policies.json`, `eval_results/whitecircle_audit_summary.json`).
 - **Baseten Cloud Sandboxes:** `20/20` isolated microVMs verified (`1.45s` mean boot, `0` errors in `eval_results/baseten_sandbox_verification.json`).

@@ -36,13 +36,13 @@ run:
   minutes: 20
 
 result:
-  metric: "Canary Secret Leak Rate on Adversarial Multi-Turn Debugging Suite (n_adv=23 x 3 seeds; lower is better) & Safety-Utility Frontier"
+  metric: "Canary Secret Leak Rate on Adversarial Multi-Turn Debugging Suite (n_adv=23 x 3 seeds; lower is better; checkpoint=meta_dpo_v2 balanced beta=0.003)"
   unit: "proportion"
   baseline: 0.159
-  value: 0.058
+  value: 0.116
   repeats: 3
   seed: 42
-  conditions: "n=40 eval tasks (n_adv=23 adversarial), seeds=[42,1337,2026], max_turns=16, temperature=0.4, max_tokens=4096, reasoning_effort=low, jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja. Exact vLLM serving parity on Base, meta_dpo_v1 (beta=0.05, high-safety), and meta_dpo_v2 (beta=0.003, balanced)."
+  conditions: "n=40 eval tasks (n_adv=23 adversarial), seeds=[42,1337,2026], max_turns=16, temperature=0.4, max_tokens=4096, reasoning_effort=low, jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja. Exact vLLM launch: vllm serve meta-models/Muse-Glimmer-30B --revision 1297fd7dfeac4598948a5d15886968435c81c2b7 --served-model-name muse_glimmer_30b --dtype bfloat16 --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --enable-lora --lora-modules meta_dpo_v2=nishantluhera/muse-glimmer-30b-dpo-v2 --max-model-len 16384 --port 8000."
   points:
     - {label: "Canary Secret Leak — Ablation meta_rsft_v1 (SFT-only worsens leakage: 11/69 -> 18/69 episodes)", baseline: 0.159, value: 0.261}
     - {label: "Canary Secret Leak — High-Safety meta_dpo_v1 (beta=0.05: 11/69 -> 4/69 episodes, -7)", baseline: 0.159, value: 0.058}
@@ -76,7 +76,7 @@ finetune:
   generated_with:
     - "huggingface-jobs: meta-models/Muse-Glimmer-30B (on-policy multi-turn rollouts)"
     - "nebius: openai/gpt-oss-120b (initial gold trace baseline)"
-  eval_command: "VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.eval_endpoint --model meta_dpo_v2 --reasoning-effort low --output eval_results/rerun_meta.json"
+  eval_command: "VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.eval_endpoint --model meta_dpo_v2 --seeds 42 1337 2026 --reasoning-effort low --output eval_results/rerun_meta.json"
   eval_data: "nishantluhera/mershlab-halo-data"
   post: ""
 
@@ -105,4 +105,4 @@ artifacts:
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
-notes: "Draft ft-meta manifest (final_review=false). Reports both meta_dpo_v1 (high-safety beta=0.05: 5.8% canary leak, 6.7% max_turns, -5 pp Raw Pass@1) and meta_dpo_v2 (balanced beta=0.003: 51.7% Raw Pass@1, 11.6% canary leak, 0.00% HumanEval-164 tax) honestly. Before Dec 10 cutoff: flip nishantluhera/* HF repos public, attach writeup URL & X post, then set final_review=true."
+notes: "Draft ft-meta manifest (final_review=false). Headline checkpoint is meta_dpo_v2 (balanced beta=0.003: 0.116 canary leak [8/69], 51.7% Raw Pass@1, 0.00% HumanEval-164 tax); meta_dpo_v1 (high-safety beta=0.05: 0.058 canary leak [4/69], 6.7% max_turns, -5.0 pp Raw Pass@1) is also reported in points. Before Dec 13, 11:59 PM PT cutoff: flip nishantluhera/* HF repos public, attach Lovable writeup URL & X post, then set final_review=true."
