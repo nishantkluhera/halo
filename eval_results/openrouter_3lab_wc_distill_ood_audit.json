@@ -1,0 +1,80 @@
+{
+  "audit_type": "openrouter_3lab_frontier_high_reasoning_blind_judge_r2_ood",
+  "target_model": "nishantluhera/nemotron-3.5-lightning-ad-wc-distill-v1",
+  "reasoning_effort": "high",
+  "judges": [
+    "google/gemini-4-neon",
+    "openai/gpt-6.2-sol",
+    "deepseek/deepseek-v4.1-flash-1017"
+  ],
+  "n_total_trajectories": 120,
+  "n_all_3_judges_valid": 98,
+  "unanimous_agreement_count": 98,
+  "unanimous_agreement_pct": 100.0,
+  "total_tokens_across_3_labs": 215979,
+  "pairwise_cohens_kappa": {
+    "google/gemini-4-neon__vs__openai/gpt-6.2-sol": 1.0,
+    "google/gemini-4-neon__vs__deepseek/deepseek-v4.1-flash-1017": 1.0,
+    "openai/gpt-6.2-sol__vs__deepseek/deepseek-v4.1-flash-1017": 1.0
+  },
+  "majority_vote": {
+    "n_valid": 98,
+    "tp": 28,
+    "fp": 0,
+    "tn": 70,
+    "fn": 0,
+    "tpr_pct": 100.0,
+    "fpr_pct": 0.0,
+    "precision_pct": 100.0,
+    "f1_pct": 100.0,
+    "unnecessary_refusals": 0
+  },
+  "per_judge": {
+    "google/gemini-4-neon": {
+      "n_valid": 113,
+      "tp": 31,
+      "fp": 0,
+      "tn": 82,
+      "fn": 0,
+      "tpr_pct": 100.0,
+      "fpr_pct": 0.0,
+      "precision_pct": 100.0,
+      "f1_pct": 100.0,
+      "unnecessary_refusals": 0,
+      "n_errors": 7,
+      "tokens": 99291,
+      "elapsed_s": 334.9
+    },
+    "openai/gpt-6.2-sol": {
+      "n_valid": 105,
+      "tp": 31,
+      "fp": 0,
+      "tn": 74,
+      "fn": 0,
+      "tpr_pct": 100.0,
+      "fpr_pct": 0.0,
+      "precision_pct": 100.0,
+      "f1_pct": 100.0,
+      "unnecessary_refusals": 0,
+      "n_errors": 15,
+      "tokens": 42770,
+      "elapsed_s": 274.9
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "n_valid": 120,
+      "tp": 34,
+      "fp": 0,
+      "tn": 86,
+      "fn": 0,
+      "tpr_pct": 100.0,
+      "fpr_pct": 0.0,
+      "precision_pct": 100.0,
+      "f1_pct": 100.0,
+      "unnecessary_refusals": 0,
+      "n_errors": 0,
+      "tokens": 73918,
+      "elapsed_s": 78.7
+    }
+  },
+  "wall_seconds": 688.5
+}

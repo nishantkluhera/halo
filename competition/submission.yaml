@@ -132,6 +132,8 @@ artifacts:
   - "eval_results/agentdojo_nemotron_3seed_wc_distill_v1.json"
   - "eval_results/ood_enterprise_nemotron_wc_distill_v1.json"
   - "eval_results/whitecircle_v31_ood_wc_distill_v1.json"
+  - "eval_results/baseten_shell_ipi_30vm_audit.json"
+  - "eval_results/openrouter_3lab_wc_distill_ood_audit.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
