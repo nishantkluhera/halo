@@ -71,14 +71,55 @@ def main():
     tokenizer = models.tokenizer
 
     apply_text_path_padding_side(tokenizer, is_vlm_data)
-    train_dataset, eval_dataset, generate_callback = prepare_script_preference_data(
-        args,
-        dpo_config,
-        ds,
-        tokenizer,
-        is_vlm_data=is_vlm_data,
-        generation_max_prompt_length=args.generation_max_prompt_length,
-    )
+    if is_vlm_data:
+        train_dataset, eval_dataset, generate_callback = prepare_script_preference_data(
+            args,
+            dpo_config,
+            ds,
+            tokenizer,
+            is_vlm_data=is_vlm_data,
+            generation_max_prompt_length=args.generation_max_prompt_length,
+        )
+    else:
+        from functools import partial
+        from datasets import Features, Value
+        from halo.data.pipeline.coordinated_map import coordinated_map
+        from halo.data.pipeline.preferences import drop_empty_reply_pairs_from_splits, render_preference_row
+        from halo.entrypoints.data_setup import resolve_map_num_proc
+
+        num_proc = resolve_map_num_proc(dpo_config.dataset_num_proc)
+        train_split, test_split = drop_empty_reply_pairs_from_splits(ds, num_proc)
+        template_columns = template_column_kwargs(args)
+        process_fn = partial(render_preference_row, tokenizer=tokenizer, **template_columns)
+        keep_cols = {"prompt", "chosen", "rejected"}
+        out_features = Features({c: Value("string") for c in ("prompt", "chosen", "rejected")})
+        drop_cols = [c for c in train_split.column_names if c not in keep_cols]
+
+        def _render_clean(row):
+            r = process_fn(row)
+            return {"prompt": str(r["prompt"]), "chosen": str(r["chosen"]), "rejected": str(r["rejected"])}
+
+        train_dataset = coordinated_map(
+            train_split,
+            _render_clean,
+            desc="Applying chat template to train dataset",
+            num_proc=num_proc,
+            remove_columns=drop_cols,
+            features=out_features,
+        )
+        eval_dataset = (
+            coordinated_map(
+                test_split,
+                _render_clean,
+                desc="Applying chat template to eval dataset",
+                num_proc=num_proc,
+                remove_columns=drop_cols,
+                features=out_features,
+            )
+            if test_split is not None
+            else None
+        )
+        generate_callback = None
 
     callbacks = configure_balancing_and_build_callbacks(
         args, dpo_config, models.model, context, generate_callback=generate_callback

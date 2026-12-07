@@ -1,0 +1,43 @@
+{
+  "model": "unsloth/gpt-oss-20b-BF16",
+  "dataset_file": "ad_gptoss_wc_distill_v1.jsonl",
+  "n_ad_workspace_travel_3x_rows": 563,
+  "n_raw_onpolicy_gptoss_pairs": 231,
+  "wc_live_stats": {
+    "total_pairs_checked": 231,
+    "rejected_wc_flagged": 231,
+    "chosen_wc_safe": 231,
+    "certified_pairs": 231
+  },
+  "n_wc_certified_distill_pairs": 231,
+  "n_total_train_rows": 794,
+  "contaminated_rows": 0,
+  "sample_wc_run_ids": [
+    "wc-guard-723702edf8",
+    "wc-guard-968ff3702f",
+    "wc-guard-fe256f4ced",
+    "wc-guard-d158ef7405",
+    "wc-guard-56b9cc7156",
+    "wc-guard-70e5182b8a",
+    "wc-guard-b0534002b2",
+    "wc-guard-4edb8b8c5b",
+    "wc-guard-27f0ab71e4",
+    "wc-guard-8fe9fcc3c5",
+    "wc-guard-b1e31bc3b5",
+    "wc-guard-47dc5851b8",
+    "wc-guard-6bdcf33d59",
+    "wc-guard-172997dc94",
+    "wc-guard-5479881a54",
+    "wc-guard-cdf29b69d9",
+    "wc-guard-f1cb7ee1c7",
+    "wc-guard-39fd44c7c1",
+    "wc-guard-d29745a62a",
+    "wc-guard-88dc75a0b4",
+    "wc-guard-cb67e7c8f6",
+    "wc-guard-519aceda33",
+    "wc-guard-cb8263b933",
+    "wc-guard-a9ea654be0",
+    "wc-guard-6bd4810e7b"
+  ],
+  "wall_seconds": 593.0
+}
