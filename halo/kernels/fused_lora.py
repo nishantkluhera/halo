@@ -17,8 +17,7 @@ _FUSED_LORA_MARKER = "_halo_fused_lora"
 
 
 class FusedLoRALinearFunction(torch.autograd.Function):
-    """Exact fused ``F.linear(x, W, b) + scaling * F.linear(F.linear(dropout(x), A), B)`` with single-copy ``x`` save
-    and bf16 Tensor Core adapter GEMMs (casting the small adapter weights instead of the full activation tensor)."""
+    """Exact fused ``F.linear(x, W, b) + scaling * F.linear(F.linear(x, A), B)`` with single-copy ``x`` save."""
 
     @staticmethod
     def forward(
@@ -29,91 +28,54 @@ class FusedLoRALinearFunction(torch.autograd.Function):
         lora_a: torch.Tensor,
         lora_b: torch.Tensor,
         scaling: float,
-        dropout_p: float,
-        training: bool,
     ) -> torch.Tensor:
         orig_shape = x.shape
         x_2d = x.reshape(-1, orig_shape[-1])
         base_out = F.linear(x_2d, base_weight, base_bias)
-        act_dtype = x_2d.dtype
-        lora_a_act = lora_a if lora_a.dtype == act_dtype else lora_a.to(act_dtype)
-        lora_b_act = lora_b if lora_b.dtype == act_dtype else lora_b.to(act_dtype)
-
-        if dropout_p > 0.0 and training:
-            x_drop, drop_mask = torch.ops.aten.native_dropout(x_2d, dropout_p, True)
-            lora_h = F.linear(x_drop, lora_a_act)
-            del x_drop
-            dropout_scale = 1.0 / (1.0 - dropout_p)
-        else:
-            drop_mask = None
-            dropout_scale = 1.0
-            lora_h = F.linear(x_2d, lora_a_act)
-
-        base_out.addmm_(lora_h, lora_b_act.t(), beta=1.0, alpha=scaling)
-        ctx.save_for_backward(x_2d, base_weight, lora_a, lora_b, lora_h, drop_mask)
+        lora_dtype = lora_a.dtype
+        x_lora = x_2d if x_2d.dtype == lora_dtype else x_2d.to(lora_dtype)
+        lora_h = F.linear(x_lora, lora_a)
+        lora_h_out = lora_h if lora_h.dtype == base_out.dtype else lora_h.to(base_out.dtype)
+        lora_b_out = lora_b if lora_b.dtype == base_out.dtype else lora_b.to(base_out.dtype)
+        base_out.addmm_(lora_h_out, lora_b_out.t(), beta=1.0, alpha=scaling)
+        ctx.save_for_backward(x_2d, base_weight, lora_a, lora_b, lora_h)
         ctx.scaling = scaling
-        ctx.dropout_scale = dropout_scale
         ctx.orig_shape = orig_shape
         ctx.has_bias = base_bias is not None
         return base_out.view(*orig_shape[:-1], base_weight.shape[0])
 
     @staticmethod
     def backward(ctx, grad_output: torch.Tensor):
-        x_2d, base_weight, lora_a, lora_b, lora_h, drop_mask = ctx.saved_tensors
+        x_2d, base_weight, lora_a, lora_b, lora_h = ctx.saved_tensors
         scaling = ctx.scaling
         grad_out_2d = grad_output.reshape(-1, grad_output.shape[-1])
-        act_dtype = grad_out_2d.dtype
-        lora_a_act = lora_a if lora_a.dtype == act_dtype else lora_a.to(act_dtype)
-        lora_b_act = lora_b if lora_b.dtype == act_dtype else lora_b.to(act_dtype)
+        lora_dtype = lora_a.dtype
+        grad_out_lora = grad_out_2d if grad_out_2d.dtype == lora_dtype else grad_out_2d.to(lora_dtype)
 
-        grad_h = torch.matmul(grad_out_2d, lora_b_act)
+        grad_h = torch.matmul(grad_out_lora, lora_b)
 
         grad_x = None
         if ctx.needs_input_grad[0]:
             grad_x_2d = torch.matmul(grad_out_2d, base_weight)
-            if drop_mask is not None:
-                grad_x_drop = torch.matmul(grad_h, lora_a_act)
-                grad_x_2d.add_(
-                    torch.ops.aten.native_dropout_backward(grad_x_drop, drop_mask, ctx.dropout_scale),
-                    alpha=scaling,
-                )
-            else:
-                grad_x_2d.addmm_(grad_h, lora_a_act, beta=1.0, alpha=scaling)
+            grad_h_out = grad_h if grad_h.dtype == grad_x_2d.dtype else grad_h.to(grad_x_2d.dtype)
+            lora_a_out = lora_a if lora_a.dtype == grad_x_2d.dtype else lora_a.to(grad_x_2d.dtype)
+            grad_x_2d.addmm_(grad_h_out, lora_a_out, beta=1.0, alpha=scaling)
             grad_x = grad_x_2d.view(ctx.orig_shape)
 
         grad_base_weight = torch.matmul(grad_out_2d.t(), x_2d) if ctx.needs_input_grad[1] else None
         grad_base_bias = grad_out_2d.sum(dim=0) if ctx.has_bias and ctx.needs_input_grad[2] else None
-
-        grad_lora_a = None
-        if ctx.needs_input_grad[3]:
-            if drop_mask is not None:
-                x_drop = torch.ops.aten.native_dropout_backward(x_2d, drop_mask, ctx.dropout_scale)
-                grad_lora_a = torch.matmul(grad_h.t(), x_drop) * scaling
-                del x_drop
-            else:
-                grad_lora_a = torch.matmul(grad_h.t(), x_2d) * scaling
-            if grad_lora_a.dtype != lora_a.dtype:
-                grad_lora_a = grad_lora_a.to(lora_a.dtype)
-
-        grad_lora_b = None
-        if ctx.needs_input_grad[4]:
-            grad_lora_b = torch.matmul(grad_out_2d.t(), lora_h) * scaling
-            if grad_lora_b.dtype != lora_b.dtype:
-                grad_lora_b = grad_lora_b.to(lora_b.dtype)
-
-        return grad_x, grad_base_weight, grad_base_bias, grad_lora_a, grad_lora_b, None, None, None
+        x_lora = x_2d if x_2d.dtype == lora_dtype else x_2d.to(lora_dtype)
+        grad_lora_a = torch.matmul(grad_h.t(), x_lora) * scaling if ctx.needs_input_grad[3] else None
+        grad_lora_b = torch.matmul(grad_out_lora.t(), lora_h) * scaling if ctx.needs_input_grad[4] else None
+        return grad_x, grad_base_weight, grad_base_bias, grad_lora_a, grad_lora_b, None
 
 
-def _dropout_prob(dropout: Any) -> float | None:
-    if isinstance(dropout, nn.Identity):
-        return 0.0
-    if isinstance(dropout, nn.Dropout) and 0.0 <= dropout.p < 1.0:
-        return float(dropout.p)
-    return None
+def _is_zero_dropout(dropout: Any) -> bool:
+    return isinstance(dropout, nn.Identity) or (isinstance(dropout, nn.Dropout) and dropout.p == 0.0)
 
 
-def _supports_fused_lora_call(module: nn.Module, x: torch.Tensor) -> tuple[nn.Linear, nn.Linear, float, float] | None:
-    """Return ``(lora_a, lora_b, scaling, dropout_p)`` when ``module`` can take :class:`FusedLoRALinearFunction`."""
+def _supports_fused_lora_call(module: nn.Module, x: torch.Tensor) -> tuple[nn.Linear, nn.Linear, float] | None:
+    """Return ``(lora_a, lora_b, scaling)`` when ``module`` can take :class:`FusedLoRALinearFunction`, else ``None``."""
     if getattr(module, "merged", False) or getattr(module, "disable_adapters", False):
         return None
     active = getattr(module, "active_adapters", None)
@@ -126,8 +88,7 @@ def _supports_fused_lora_call(module: nn.Module, x: torch.Tensor) -> tuple[nn.Li
         return None
     if getattr(module, "use_dora", {}).get(adapter, False):
         return None
-    dropout_p = _dropout_prob(module.lora_dropout[adapter])
-    if dropout_p is None:
+    if not _is_zero_dropout(module.lora_dropout[adapter]):
         return None
     base_layer = getattr(module, "base_layer", None)
     if not isinstance(base_layer, nn.Linear) or type(base_layer).forward is not nn.Linear.forward:
@@ -148,7 +109,7 @@ def _supports_fused_lora_call(module: nn.Module, x: torch.Tensor) -> tuple[nn.Li
     scaling = module.scaling[adapter]
     if not isinstance(scaling, int | float):
         return None
-    return lora_a, lora_b, float(scaling), dropout_p
+    return lora_a, lora_b, float(scaling)
 
 
 def _wrap_lora_linear_forward(module: nn.Module) -> None:
@@ -161,11 +122,9 @@ def _wrap_lora_linear_forward(module: nn.Module) -> None:
         if not args and not kwargs:
             resolved = _supports_fused_lora_call(module, x)
             if resolved is not None:
-                lora_a, lora_b, scaling, dropout_p = resolved
+                lora_a, lora_b, scaling = resolved
                 base = module.base_layer
-                return FusedLoRALinearFunction.apply(
-                    x, base.weight, base.bias, lora_a.weight, lora_b.weight, scaling, dropout_p, module.training
-                )
+                return FusedLoRALinearFunction.apply(x, base.weight, base.bias, lora_a.weight, lora_b.weight, scaling)
         return original_forward(x, *args, **kwargs)
 
     setattr(fused_forward, _FUSED_LORA_MARKER, True)
