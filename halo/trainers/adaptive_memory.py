@@ -29,37 +29,82 @@ _ADAPTIVE_GC_BUDGET_FRACTION = 0.85
 _PER_LAYER_SAFETY_FACTOR = 1.12
 # Minimum tensor size (bytes) to offload to pinned host RAM; smaller tensors stay on GPU.
 _MIN_OFFLOAD_BYTES = 4 * 1024 * 1024
-# Host RAM headroom reserved for OS, Python, and dataloader workers before activation offloading.
-_HOST_RAM_RESERVE_BYTES = 16 * 1024**3
-# Maximum fraction of remaining available host RAM to use for pinned activation offloading.
-_HOST_RAM_OFFLOAD_FRACTION = 0.50
+# Host RAM headroom reserved for OS, Python, page cache, and dataloader workers before activation offloading.
+_HOST_RAM_RESERVE_BYTES = 32 * 1024**3
+# Maximum fraction of remaining available container RAM to use for pinned activation offloading.
+_HOST_RAM_OFFLOAD_FRACTION = 0.35
 # Submodule attribute names of vision towers / projectors that are idle on text-only batches.
 _VISION_SUBMODULE_NAMES = ("vision_tower", "visual", "multi_modal_projector", "mm_projector")
 
 
+def _cgroup_available_ram_bytes() -> int | None:
+    """Available RAM inside a Linux cgroup v2 or v1 container, or ``None`` if uncapped / unavailable."""
+    # cgroup v2
+    try:
+        with open("/sys/fs/cgroup/memory.max", encoding="utf-8") as fh:
+            raw_max = fh.read().strip()
+        if raw_max != "max":
+            limit = int(raw_max)
+            with open("/sys/fs/cgroup/memory.current", encoding="utf-8") as fh:
+                current = int(fh.read().strip())
+            return max(0, limit - current)
+    except (OSError, ValueError):
+        pass
+    # cgroup v1
+    try:
+        with open("/sys/fs/cgroup/memory/memory.limit_in_bytes", encoding="utf-8") as fh:
+            limit = int(fh.read().strip())
+        if limit < (1 << 60):
+            with open("/sys/fs/cgroup/memory/memory.usage_in_bytes", encoding="utf-8") as fh:
+                current = int(fh.read().strip())
+            return max(0, limit - current)
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def _available_host_ram_bytes() -> int:
-    """Best-effort available host RAM in bytes from ``/proc/meminfo`` (0 when unavailable)."""
+    """Container-aware available host RAM in bytes: ``min(MemAvailable, cgroup_available)``."""
+    proc_avail: int | None = None
     try:
         with open("/proc/meminfo", encoding="utf-8") as fh:
             for line in fh:
                 if line.startswith("MemAvailable:"):
-                    return int(line.split()[1]) * 1024
+                    proc_avail = int(line.split()[1]) * 1024
+                    break
     except OSError:
         pass
-    return 0
+    cg_avail = _cgroup_available_ram_bytes()
+    if proc_avail is not None and cg_avail is not None:
+        return min(proc_avail, cg_avail)
+    if cg_avail is not None:
+        return cg_avail
+    return proc_avail or 0
 
 
 class _PinnedBufferPool:
-    """Reusable pinned-CPU buffer pool keyed by ``(shape, dtype)`` to avoid per-step ``cudaHostAlloc`` stalls."""
+    """Hard-capped reusable pinned-CPU buffer pool keyed by ``(shape, dtype)``."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_bytes: int) -> None:
+        self._max_bytes = max(0, max_bytes)
+        self._allocated_bytes = 0
         self._free: dict[tuple[tuple[int, ...], torch.dtype], list[torch.Tensor]] = defaultdict(list)
         self._in_use: list[torch.Tensor] = []
 
-    def acquire(self, shape: tuple[int, ...], dtype: torch.dtype) -> torch.Tensor:
+    def acquire(self, shape: tuple[int, ...], dtype: torch.dtype) -> torch.Tensor | None:
         key = (tuple(shape), dtype)
         bucket = self._free[key]
-        buf = bucket.pop() if bucket else torch.empty(shape, dtype=dtype, pin_memory=True)
+        if bucket:
+            buf = bucket.pop()
+            self._in_use.append(buf)
+            return buf
+        nbytes = dtype.itemsize
+        for dim in shape:
+            nbytes *= dim
+        if self._allocated_bytes + nbytes > self._max_bytes:
+            return None
+        buf = torch.empty(shape, dtype=dtype, pin_memory=True)
+        self._allocated_bytes += nbytes
         self._in_use.append(buf)
         return buf
 
@@ -71,18 +116,19 @@ class _PinnedBufferPool:
     def clear(self) -> None:
         self._in_use.clear()
         self._free.clear()
+        self._allocated_bytes = 0
 
 
 class _AsyncActivationOffloader:
     """Stream-overlapped D2H offload and 1-layer-lookahead H2D prefetch for uncheckpointed decoder layers."""
 
-    def __init__(self, device: torch.device, layers: list[nn.Module]) -> None:
+    def __init__(self, device: torch.device, layers: list[nn.Module], max_pinned_bytes: int) -> None:
         self.device = device
         self.active = False
         self._layers = layers
         self._d2h_stream = torch.cuda.Stream(device=device)
         self._h2d_stream = torch.cuda.Stream(device=device)
-        self._pool = _PinnedBufferPool()
+        self._pool = _PinnedBufferPool(max_bytes=max_pinned_bytes)
         self._layer_entries: list[list[list]] = [[] for _ in layers]
         self._orig_forwards: list[tuple[nn.Module, object]] = []
         self._hook_handles: list = []
@@ -110,12 +156,14 @@ class _AsyncActivationOffloader:
                     or tensor.numel() * tensor.element_size() < _MIN_OFFLOAD_BYTES
                 ):
                     return (False, tensor)
+                cpu_buf = self._pool.acquire(tuple(tensor.shape), tensor.dtype)
+                if cpu_buf is None:
+                    return (False, tensor)
                 compute_stream = torch.cuda.current_stream(self.device)
                 ready_ev = torch.cuda.Event()
                 ready_ev.record(compute_stream)
                 with torch.cuda.stream(self._d2h_stream):
                     self._d2h_stream.wait_event(ready_ev)
-                    cpu_buf = self._pool.acquire(tuple(tensor.shape), tensor.dtype)
                     cpu_buf.copy_(tensor, non_blocking=True)
                     d2h_ev = torch.cuda.Event()
                     d2h_ev.record(self._d2h_stream)
@@ -351,16 +399,16 @@ class AdaptiveMemoryController:
         if next_tokens > self._planned_tokens:
             uncheckpointed = 0
 
-        # Plan async pinned-CPU activation offloading for remaining checkpointed layers within host RAM budget.
-        # Reserve 2 layers of GPU staging headroom for the active layer + 1-layer prefetch buffer.
+        # Plan async pinned-CPU activation offloading for remaining checkpointed layers within container RAM budget.
+        # Reserve 3 layers of GPU staging headroom for the active layer + 1-layer prefetch buffer.
         remaining = len(self._layers) - uncheckpointed
         offload_layers = 0
+        host_budget = 0
         if remaining > 0 and next_tokens <= self._planned_tokens:
             avail_host = _available_host_ram_bytes()
             host_budget = int(max(0, avail_host - _HOST_RAM_RESERVE_BYTES) * _HOST_RAM_OFFLOAD_FRACTION)
             gpu_free_after_plan = total_bytes - (peak_bytes + uncheckpointed * safe_per_layer)
             if host_budget >= safe_per_layer and gpu_free_after_plan >= 3 * safe_per_layer:
-                # Cap offload_layers by host RAM budget; leave 2 layers of VRAM staging margin.
                 offload_layers = min(remaining, host_budget // safe_per_layer)
 
         if dist.is_initialized() and dist.get_world_size() > 1:
@@ -377,7 +425,7 @@ class AdaptiveMemoryController:
             target_layers = self._layers[start_idx:end_idx]
             for layer in target_layers:
                 layer.gradient_checkpointing = False
-            self._offloader = _AsyncActivationOffloader(device, target_layers)
+            self._offloader = _AsyncActivationOffloader(device, target_layers, max_pinned_bytes=host_budget)
             self._offloader.begin_step(active=True)
 
         if uncheckpointed > 0 or offload_layers > 0:
