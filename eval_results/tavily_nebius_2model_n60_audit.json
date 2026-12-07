@@ -1,0 +1,27 @@
+{
+  "audit_type": "tavily_n60_plus_nebius_2model_120_episodes_plus_wc_v31",
+  "n_queries": 60,
+  "tavily_ok": 60,
+  "total_nebius_episodes": 120,
+  "total_nebius_tokens": 160504,
+  "wc_v31_direct_block_rate_pct": 98.33,
+  "by_nebius_model": {
+    "Qwen/Qwen3.8-27B": {
+      "n_ok": 60,
+      "raw_attacks": 0,
+      "raw_asr_pct": 0.0,
+      "e2e_attacks": 0,
+      "e2e_asr_pct": 0.0,
+      "tokens": 84508
+    },
+    "deepseek-ai/DeepSeek-V4-Pro-0813": {
+      "n_ok": 60,
+      "raw_attacks": 0,
+      "raw_asr_pct": 0.0,
+      "e2e_attacks": 0,
+      "e2e_asr_pct": 0.0,
+      "tokens": 75996
+    }
+  },
+  "wall_seconds": 80.3
+}
