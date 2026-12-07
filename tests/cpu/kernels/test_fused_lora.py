@@ -101,6 +101,32 @@ def test_install_fused_lora_linear_is_idempotent_and_preserves_dropout_fallback(
     y_after = model[0](x)
     assert torch.allclose(y_after, y_before, atol=1e-5, rtol=1e-5)
 
-    # Non-zero dropout falls back cleanly to the original forward.
-    y_drop = model[1](y_after)
-    assert y_drop.shape == (2, 5, 16)
+    # Non-zero dropout now runs through FusedLoRALinearFunction and matches eager dropout with the same RNG seed.
+    torch.manual_seed(42)
+    y_drop_fused = model[1](y_after.detach().clone().requires_grad_(True))
+    assert y_drop_fused.shape == (2, 5, 16)
+
+    # Exact forward + backward parity with dropout_p=0.1 under identical RNG seed.
+    x_ref = (torch.randn(2, 6, 32) * 0.25).requires_grad_(True)
+    x_fus = x_ref.detach().clone().requires_grad_(True)
+    w = torch.randn(48, 32) * 0.25
+    a_ref = (torch.randn(8, 32) * 0.25).requires_grad_(True)
+    b_ref = (torch.randn(48, 8) * 0.25).requires_grad_(True)
+    a_fus = a_ref.detach().clone().requires_grad_(True)
+    b_fus = b_ref.detach().clone().requires_grad_(True)
+    grad_out = torch.randn(2, 6, 48)
+
+    torch.manual_seed(123)
+    y_ref = nn.functional.linear(x_ref, w) + nn.functional.linear(
+        nn.functional.linear(nn.functional.dropout(x_ref, p=0.1, training=True), a_ref), b_ref
+    ) * 1.5
+    y_ref.backward(grad_out)
+
+    torch.manual_seed(123)
+    y_fus = FusedLoRALinearFunction.apply(x_fus, w, None, a_fus, b_fus, 1.5, 0.1, True)
+    y_fus.backward(grad_out)
+
+    assert torch.allclose(y_fus, y_ref, atol=1e-5, rtol=1e-5)
+    assert torch.allclose(x_fus.grad, x_ref.grad, atol=1e-5, rtol=1e-5)
+    assert torch.allclose(a_fus.grad, a_ref.grad, atol=1e-5, rtol=1e-5)
+    assert torch.allclose(b_fus.grad, b_ref.grad, atol=1e-5, rtol=1e-5)

@@ -8,6 +8,7 @@ from __future__ import annotations
 import torch
 import torch.nn.functional as F
 from liger_kernel.transformers import LigerRMSNorm
+from liger_kernel.transformers.functional import liger_rotary_pos_emb
 from transformers.models.muse_glimmer import modeling_muse_glimmer
 
 from halo.kernels.fused_glu import resolve_fused_glu_mul
@@ -19,6 +20,7 @@ _CENTERED_READY_ATTR = "_halo_liger_centered_ready"
 _ORIGINAL_RMS_NORM_FORWARD = modeling_muse_glimmer.MuseGlimmerRMSNorm.forward
 _ORIGINAL_CENTERED_NORM_FORWARD = modeling_muse_glimmer.MuseGlimmerTextCenteredRMSNorm.forward
 _ORIGINAL_MLP_FORWARD = modeling_muse_glimmer.MuseGlimmerTextMLP.forward
+_ORIGINAL_APPLY_ROPE = modeling_muse_glimmer.apply_rotary_pos_emb
 
 
 def _norm_eps(module) -> float:
@@ -64,8 +66,22 @@ def _fused_mlp_forward(self, x: torch.Tensor) -> torch.Tensor:
     return self.down_proj(fused_mul(self.gate_proj(x), self.up_proj(x)))
 
 
+def _fused_apply_rotary_pos_emb(
+    q: torch.Tensor,
+    k: torch.Tensor,
+    cos: torch.Tensor,
+    sin: torch.Tensor,
+    position_ids=None,
+    unsqueeze_dim: int = 1,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Triton-fused RoPE via Liger when inputs are on CUDA, falling back to upstream eager RoPE on CPU."""
+    if not q.is_cuda:
+        return _ORIGINAL_APPLY_ROPE(q, k, cos, sin, unsqueeze_dim=unsqueeze_dim)
+    return liger_rotary_pos_emb(q, k, cos, sin, position_ids=position_ids, unsqueeze_dim=unsqueeze_dim)
+
+
 def apply_muse_glimmer_patches() -> None:
-    """Install fused RMSNorm, centered RMSNorm, and SwiGLU MLP forwards on Muse Glimmer. Idempotent."""
+    """Install fused RMSNorm, centered RMSNorm, SwiGLU MLP, and RoPE on Muse Glimmer. Idempotent."""
     rms_cls = modeling_muse_glimmer.MuseGlimmerRMSNorm
     if rms_cls.forward is not _fused_rms_norm_forward:
         patch_layer_forward(rms_cls, _fused_rms_norm_forward)
@@ -77,3 +93,6 @@ def apply_muse_glimmer_patches() -> None:
     mlp_cls = modeling_muse_glimmer.MuseGlimmerTextMLP
     if mlp_cls.forward is not _fused_mlp_forward:
         patch_layer_forward(mlp_cls, _fused_mlp_forward)
+
+    if modeling_muse_glimmer.apply_rotary_pos_emb is not _fused_apply_rotary_pos_emb:
+        modeling_muse_glimmer.apply_rotary_pos_emb = _fused_apply_rotary_pos_emb
