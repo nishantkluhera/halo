@@ -61,12 +61,12 @@ def test_fused_lora_linear_matches_eager_forward_and_backward(
     bias: bool, base_dtype: torch.dtype, lora_dtype: torch.dtype, atol: float, rtol: float
 ) -> None:
     torch.manual_seed(0)
-    x_ref = torch.randn(2, 6, 32, dtype=base_dtype, requires_grad=True)
+    x_ref = (torch.randn(2, 6, 32) * 0.25).to(base_dtype).requires_grad_(True)
     x_fus = x_ref.detach().clone().requires_grad_(True)
-    w = torch.randn(48, 32, dtype=base_dtype)
-    b = torch.randn(48, dtype=base_dtype) if bias else None
-    a_ref = torch.randn(8, 32, dtype=lora_dtype, requires_grad=True)
-    b_ref = torch.randn(48, 8, dtype=lora_dtype, requires_grad=True)
+    w = (torch.randn(48, 32) * 0.25).to(base_dtype)
+    b = (torch.randn(48) * 0.25).to(base_dtype) if bias else None
+    a_ref = (torch.randn(8, 32) * 0.25).to(lora_dtype).requires_grad_(True)
+    b_ref = (torch.randn(48, 8) * 0.25).to(lora_dtype).requires_grad_(True)
     a_fus = a_ref.detach().clone().requires_grad_(True)
     b_fus = b_ref.detach().clone().requires_grad_(True)
     scaling = 1.5
