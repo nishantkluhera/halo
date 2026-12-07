@@ -212,7 +212,8 @@ final_review: false
 #   3. Upload the archive to a Hugging Face repository, public by your final submission, and list its
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
-trajectories: []
+trajectories:
+  - "competition/artifacts/trajectories.tar.gz"
 builds_on:
   - "Cut Cross-Entropy (Wijmans et al., arXiv:2411.09009)"
   - "Liger Kernel (Hsu et al., arXiv:2410.10989)"
