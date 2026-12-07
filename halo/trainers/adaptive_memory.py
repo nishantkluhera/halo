@@ -6,6 +6,7 @@ in measured free GPU memory, and frozen vision-tower offload moves unused vision
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import logging
 
@@ -64,6 +65,7 @@ class AdaptiveMemoryController:
         self._layers: list[nn.Module] = []
         self._gc_state = "disabled"
         self._planned_tokens = 0
+        self._calibration_step = 0
         self._probe_layer_bytes = 0
         self._probe_handle = None
         if enable_selective_gc and torch.cuda.is_available():
@@ -74,7 +76,18 @@ class AdaptiveMemoryController:
                 self._layers = layers
                 self._gc_state = "ready"
 
-    def before_forward(self, inputs: dict, *, training: bool) -> None:
+    def _release_probe(self) -> None:
+        if self._probe_handle is not None:
+            probe_layer, checkpoint_fn, early_stop = self._probe_handle
+            probe_layer._gradient_checkpointing_func = checkpoint_fn
+            with contextlib.suppress(Exception):
+                early_stop.__exit__(None, None, None)
+            self._probe_handle = None
+
+    def __del__(self) -> None:
+        self._release_probe()
+
+    def before_forward(self, inputs: dict, *, training: bool, step: int = 0) -> None:
         """Manage frozen vision offload and selective-GC calibration / length-guard before each micro-step forward."""
         has_images = inputs.get("pixel_values") is not None
         if self._vision_modules:
@@ -92,13 +105,20 @@ class AdaptiveMemoryController:
                 self._vision_offloaded = False
 
         if not training or not self._layers:
+            if not training and self._gc_state == "calibrating":
+                self._release_probe()
+                self._gc_state = "ready"
             return
 
         tokens = inputs["input_ids"].numel() if "input_ids" in inputs else 0
         if self._gc_state == "ready":
+            self._calibration_step = step
             self._start_calibration(tokens)
         elif self._gc_state == "calibrating":
-            self._finish_calibration(tokens)
+            if step > self._calibration_step:
+                self._finish_calibration(tokens)
+            elif tokens > self._planned_tokens:
+                self._planned_tokens = tokens
         elif self._gc_state == "applied" and tokens > self._planned_tokens:
             # Longer micro-batch than calibrated: restore full checkpointing to prevent OOM.
             for layer in self._layers:
@@ -140,11 +160,7 @@ class AdaptiveMemoryController:
         self._gc_state = "calibrating"
 
     def _finish_calibration(self, next_tokens: int) -> None:
-        if self._probe_handle is not None:
-            probe_layer, checkpoint_fn, early_stop = self._probe_handle
-            probe_layer._gradient_checkpointing_func = checkpoint_fn
-            early_stop.__exit__(None, None, None)
-            self._probe_handle = None
+        self._release_probe()
 
         device = next(self._layers[0].parameters()).device
         peak_bytes = torch.cuda.max_memory_allocated(device)

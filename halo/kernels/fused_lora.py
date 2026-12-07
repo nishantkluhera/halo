@@ -104,6 +104,8 @@ def _supports_fused_lora_call(module: nn.Module, x: torch.Tensor) -> tuple[nn.Li
         return None
     if not (x.dtype == base_weight.dtype and lora_a.weight.dtype == lora_b.weight.dtype):
         return None
+    if x.is_cuda and x.dtype == torch.float32 and torch.is_autocast_enabled("cuda"):
+        return None
     if lora_a.bias is not None or lora_b.bias is not None:
         return None
     scaling = module.scaling[adapter]

@@ -175,7 +175,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         """Under CP, the wrapper's loss on this rank's chunk. Metrics are recorded for the once-per-log flush, where
         TRL gathers and reads them per micro-batch."""
         self._warn_once_on_empty_labels(inputs)
-        self._adaptive_memory.before_forward(inputs, training=self.model.training)
+        self._adaptive_memory.before_forward(inputs, training=self.model.training, step=self.state.global_step)
         prediction_loss_only = inputs.pop("_prediction_loss_only", None)
         inputs["use_cache"] = False
         config = self.parallelism_config
@@ -189,6 +189,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             loss, outputs = Trainer.compute_loss(self, model, inputs, return_outputs=True)
         elif (
             labels is not None
+            and labels.ndim >= 2
             and labels.shape[1] >= 2
             and self._can_skip_sft_logits(prediction_loss_only)
             and (fused_state := self._sft_fused_head_state) is not None
@@ -237,7 +238,9 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         ):
             return None
         top = self._top_level_model()
-        if isinstance(top, FSDPModule):
+        if isinstance(top, FSDPModule | torch.nn.parallel.DistributedDataParallel) or isinstance(
+            self.model, torch.nn.parallel.DistributedDataParallel
+        ):
             return None
         base = base_transformers_model(top)
         backbone = getattr(base, "model", None)
