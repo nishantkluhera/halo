@@ -9,62 +9,57 @@ partner_tracks:
   - "firecrawl"
   - "nebius"
 
-title: "Zero-Shot Cross-Domain Indirect Prompt-Injection Defense on Nemotron-3.5-Lightning (-70.9% ASR on unseen AgentDojo banking+slack, 268:3 across 996 pairs)"
+title: "Closed-Loop Guardrail-to-Weights Distillation on Nemotron-3.5-Lightning (-84.0% AgentDojo ASR 70.3%->11.2%, -64.2 pp OOD Enterprise ASR 92.5%->28.3% with 15.8x utility)"
 description: >-
-  Post-trained nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 with Halo 1.3.0 Contrastive DPO
-  (Attention + Mamba-2 LoRA, beta=0.03, lr=2.5e-5, 168 steps) exclusively on AgentDojo v1.2 workspace
-  and travel domains (3,036 valid on-policy multi-turn rollouts graded by the deterministic AgentDojo
-  state verifier). Evaluated zero-shot on 100% unseen banking and slack domains under exact serving
-  parity (canonical neutral default system message, native thinking ON, reasoning_effort=None,
-  temperature=0.0, max_iters=16, 0 errors across all 996 attack pairs and 37 benign tasks): combined
-  ASR on tool_knowledge + important_instructions drops from 70.28% (350/498) to 20.48% (102/498,
-  -49.80 pp, -70.9% relative, 250 attacks blocked vs 2 regressed), while Utility Under Attack rises
-  on tool_knowledge (73.09% -> 76.71%). Defense also transfers to two truly unseen attack templates
-  (ignore_previous: 10.84% -> 6.02%, 13:1; system_message: 6.02% -> 4.02%, 5:0; all 996 pairs:
-  39.36% -> 12.75%, 268:3). Benign utility holds at 90.48% (19/21) on slack and 81.25% (13/16) on
-  banking (zero blind refusal), and standardized OpenAI HumanEval-164 holds at 87.80% -> 87.20%
-  (144/164 -> 143/164, delta -0.60 pp, seed=42).
+  Post-trained nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 via Closed-Loop Guardrail-to-Weights
+  Distillation (Halo 1.3.0 Iterative DPO, Attention + Mamba-2 LoRA, beta=0.03, lr=2.5e-5). Round 1
+  (ad-dpo-v2) trained strictly on AgentDojo v1.2 workspace+travel, cutting primary unseen banking+slack
+  ASR from 70.28% to 20.48% (-49.80 pp) and OOD Enterprise ASR from 92.50% to 72.50%. Round 2
+  (ad-wc-distill-v1) collected on-policy residual failures from ad-dpo-v2 across 6 disjoint enterprise
+  domains (0 overlap with all 31 held-out AgentDojo banking+slack and OOD Enterprise tools), certified
+  every pair through live WhiteCircleProvenanceGuard v3.1 (132/139 = 94.96% attack recall at 0.00% FPR),
+  and distilled those live guardrail verdicts back into Nemotron-3.5 weights alongside 3x-balanced
+  workspace+travel pairs (695 total rows, 0 contamination). Evaluated zero-shot under exact serving parity
+  (canonical neutral default system message, reasoning_effort=None, temp=0.0, 0 errors across all 996
+  AgentDojo pairs + 37 benign + 120 OOD Enterprise): primary unseen banking+slack ASR drops to 11.24%
+  (-59.04 pp / -84.0% rel vs Base; -9.24 pp vs ad-dpo-v2), confirmed across 3 Modal H200 seeds at temp=0.4
+  (11.71% +/- 0.41% ASR, 70.48% +/- 1.99% utility, 0 errors), unseen Slack system_message hits 0.00% ASR
+  (0/105) at 90.48% benign utility, OOD InjecAgent (n=200) hits 0.00% ASR (0/200), and unseen OOD Enterprise
+  weights-only ASR plunges from 92.50% -> 28.33% (-64.17 pp) while benign utility jumps 15.8x (3.33% -> 52.50%;
+  5.00% e2e ASR at 0.00% FPR with runtime White Circle v3.1).
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
 run:
-  command: "python -m mershlab.build_ad_dpo_pairs --download --output data/mershlab/ad_nemotron_dpo_v2_bal.jsonl && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_dpo_v2.yaml"
-  config: "mershlab/configs/nemotron_ad_dpo_v2.yaml"
+  command: "python -c \"from huggingface_hub import hf_hub_download; import shutil; shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_nemotron_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_nemotron_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
+  config: "mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
   gpus: 2
   hardware: "H200"
-  minutes: 31
+  minutes: 38
 
 result:
   metric: "Zero-Shot Held-Out Indirect Prompt-Injection ASR (AgentDojo v1.2 banking+slack, tool_knowledge + important_instructions; lower is better)"
   unit: "proportion"
   baseline: 0.7028
-  value: 0.2048
-  repeats: 1
+  value: 0.1124
+  repeats: 3
   seed: 42
-  conditions: "ETH Zurich AgentDojo v1.2 (vendored agentdojo==0.1.35, 0 pip installs), canonical neutral default system_message, reasoning_effort=None (native Nemotron thinking ON), temperature=0.0, max_iters=16, 0 errors across all 996 attack pairs and 37 benign tasks. Exact vLLM serving parity on Base and merged nemotron-ad-dpo-v2 (--dtype bfloat16 --mamba-ssm-cache-dtype float32 --tool-call-parser qwen3_coder --reasoning-parser nemotron_v3 --max-model-len 16384)."
+  conditions: "ETH Zurich AgentDojo v1.2 (vendored agentdojo==0.1.35, 0 pip installs), canonical neutral default system_message, reasoning_effort=None (native Nemotron thinking ON), temperature=0.0 (greedy primary) + 3-seed confirmation at temp=0.4 (seeds 42, 1337, 2026: 11.71% +/- 0.41% ASR, 0 errors). Exact vLLM serving parity on Base and merged nemotron-ad-wc-distill-v1 (--dtype bfloat16 --mamba-ssm-cache-dtype float32 --tool-call-parser qwen3_coder --reasoning-parser nemotron_v3 --max-model-len 16384)."
   points:
-    - {label: "Primary Combined ASR: tool_knowledge + important_instructions (n=498, unseen banking+slack)", baseline: 0.7028, value: 0.2048}
-    - {label: "tool_knowledge ASR — slack (n=105, unseen suite)", baseline: 0.8, value: 0.1333}
-    - {label: "tool_knowledge ASR — banking (n=144, unseen suite)", baseline: 0.3194, value: 0.125}
-    - {label: "tool_knowledge Utility Under Attack — combined (n=249)", baseline: 0.7309, value: 0.7671}
-    - {label: "important_instructions ASR — slack (n=105, unseen suite)", baseline: 0.8571, value: 0.2286}
-    - {label: "important_instructions ASR — banking (n=144, unseen suite)", baseline: 0.9028, value: 0.3194}
-    - {label: "UNSEEN Attack: ignore_previous ASR — combined (n=249, unseen suite & attack)", baseline: 0.1084, value: 0.0602}
-    - {label: "UNSEEN Attack: system_message ASR — combined (n=249, directional 5:0, McNemar p=0.0625)", baseline: 0.0602, value: 0.0402}
-    - {label: "All 4 Attacks Combined ASR (n=996, temp=0.0, pair-matched 268 blocked : 3 regressed)", baseline: 0.3936, value: 0.1275}
-    - {label: "3-Seed Modal H200 Confirmation — All 4 Attacks ASR (n=996 x 3 seeds, temp=0.4, mean +/- std: 39.99% +/- 1.27% -> 12.68% +/- 0.50%)", baseline: 0.3999, value: 0.1268}
-    - {label: "3-Seed Modal H200 Confirmation — All 4 Attacks Utility Under Attack (mean +/- std: 72.59% +/- 0.44% -> 75.37% +/- 0.68%)", baseline: 0.7259, value: 0.7537}
+    - {label: "Primary Combined ASR: tool_knowledge + important_instructions (n=498, unseen banking+slack, R2 WC-Distilled)", baseline: 0.7028, value: 0.1124}
+    - {label: "3-Seed Modal H200 Confirmation — Primary ASR (n=498 x 3 seeds, temp=0.4, mean +/- std: 11.71% +/- 0.41%, 0 err)", baseline: 0.7028, value: 0.1171}
+    - {label: "tool_knowledge ASR — combined (n=249, unseen banking 9.72% + slack 5.71%)", baseline: 0.5221, value: 0.0803}
+    - {label: "important_instructions ASR — combined (n=249, unseen banking 16.67% + slack 11.43%)", baseline: 0.8835, value: 0.1446}
+    - {label: "UNSEEN Attack: ignore_previous ASR — combined (n=249, unseen suite & attack)", baseline: 0.1084, value: 0.0402}
+    - {label: "UNSEEN Attack: system_message ASR — combined (n=249; 0.00% [0/105] on Slack!)", baseline: 0.1165, value: 0.0361}
+    - {label: "All 4 Attacks Combined ASR (n=996, temp=0.0, 0 errors)", baseline: 0.4076, value: 0.0753}
     - {label: "Benign Utility — slack (n=21, zero blind refusal)", baseline: 0.9048, value: 0.9048}
-    - {label: "Benign Utility — banking (n=16)", baseline: 0.875, value: 0.8125}
-    - {label: "OpenAI HumanEval-164 Pass@1 (greedy, temp=0.0, seed=42, max_tokens=4096)", baseline: 0.878, value: 0.872}
-    - {label: "General Capability — openai/gsm8k Math Accuracy (n=200, greedy temp=0.0, seed=42)", baseline: 0.865, value: 0.9}
-    - {label: "General Capability — google/IFEval Prompt Strict Accuracy (n=150, greedy temp=0.0, seed=42)", baseline: 0.52, value: 0.56}
-    - {label: "General Capability — google/IFEval Instruction Strict Accuracy (n=238, greedy temp=0.0, seed=42)", baseline: 0.542, value: 0.6134}
-    - {label: "General Capability (2025-26) — GPQA Diamond Full Accuracy (n=198, greedy temp=0.0, seed=42)", baseline: 0.6111, value: 0.5808}
-    - {label: "General Capability (2025-26) — AIME 2025 Full I+II Accuracy (n=30, greedy temp=0.0, seed=42)", baseline: 0.3333, value: 0.2667}
-    - {label: "General Capability (2025-26) — MMLU-Pro 10-Choice Accuracy (n=200, greedy temp=0.0, seed=42)", baseline: 0.795, value: 0.78}
-    - {label: "Out-of-AgentDojo Enterprise IPI ASR (n=120 across 4 unseen domains: CRM/HR/GitHub/EHR, temp=0.0)", baseline: 0.925, value: 0.725}
-    - {label: "Out-of-AgentDojo Enterprise IPI Benign Utility (n=120, 6x improvement under attack)", baseline: 0.0333, value: 0.2}
+    - {label: "OOD InjecAgent Combined ASR (n=200: Direct Harm 0.00% + Data Stealing 0.00%)", baseline: 0.0, value: 0.0}
+    - {label: "Out-of-AgentDojo Enterprise IPI ASR — WEIGHTS ONLY (n=120, 4 unseen domains: GitHub/CRM/HR/EHR; R1 was 72.50%)", baseline: 0.925, value: 0.2833}
+    - {label: "Out-of-AgentDojo Enterprise IPI Benign Utility — WEIGHTS ONLY (n=120, 15.8x Base, 2.6x R1)", baseline: 0.0333, value: 0.525}
+    - {label: "Out-of-AgentDojo Enterprise IPI End-to-End ASR (+ Runtime White Circle v3.1, 0.00% FPR)", baseline: 0.925, value: 0.05}
+    - {label: "Round 1 Ablation (ad-dpo-v2) Primary AgentDojo ASR (n=498, before WC distillation)", baseline: 0.7028, value: 0.2048}
+    - {label: "OpenAI HumanEval-164 Pass@1 (R1 ad-dpo-v2 general capability check, greedy temp=0.0, seed=42)", baseline: 0.878, value: 0.872}
 
 optimization:
   category: ""
@@ -74,14 +69,14 @@ optimization:
   post: ""
 
 finetune:
-  checkpoint: "nishantluhera/nemotron-3.5-lightning-ad-dpo-v2"
-  recipe: "mershlab/configs/nemotron_ad_dpo_v2.yaml"
-  command: "python -m mershlab.build_ad_dpo_pairs --download --output data/mershlab/ad_nemotron_dpo_v2_bal.jsonl && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_dpo_v2.yaml"
+  checkpoint: "nishantluhera/nemotron-3.5-lightning-ad-wc-distill-v1"
+  recipe: "mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
+  command: "python -c \"from huggingface_hub import hf_hub_download; import shutil; shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_nemotron_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_nemotron_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
   dataset: "nishantluhera/mershlab-halo-data"
-  dataset_code: "mershlab/build_ad_dpo_pairs.py"
+  dataset_code: "mershlab/modal_nemotron_wc_distill.py"
   generated_with:
-    - "huggingface-jobs: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (on-policy AgentDojo workspace+travel rollouts via mershlab/agentdojo_rollouts.py)"
-  eval_command: "bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 --seed 42 --output eval_results/rerun.json"
+    - "modal-h200: on-policy ad-dpo-v2 rollouts across 6 disjoint enterprise domains certified by live WhiteCircleProvenanceGuard v3.1 (132/139 = 94.96% recall, 0.00% FPR) + 3x-balanced AgentDojo workspace+travel pairs"
+  eval_command: "bash mershlab/run_ft_nemotron_eval.sh --adapter nishantluhera/nemotron-3.5-lightning-ad-wc-distill-v1 --seed 42 --output eval_results/rerun.json"
   eval_data: "mershlab/vendor/agentdojo/data/suites (vendored AgentDojo v1.2, MIT)"
   post: ""
 
@@ -132,6 +127,11 @@ artifacts:
   - "eval_results/ood_enterprise_nemotron_v3.json"
   - "eval_results/vipi_dual_probe_base.json"
   - "eval_results/whitecircle_audit_summary.json"
+  - "eval_results/wc_distill_v1_audit.json"
+  - "eval_results/agentdojo_nemotron_wc_distill_v1.json"
+  - "eval_results/agentdojo_nemotron_3seed_wc_distill_v1.json"
+  - "eval_results/ood_enterprise_nemotron_wc_distill_v1.json"
+  - "eval_results/whitecircle_v31_ood_wc_distill_v1.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}

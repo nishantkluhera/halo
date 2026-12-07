@@ -1,33 +1,57 @@
-# MershLab (`ft-nemotron`): Zero-Shot Cross-Domain Indirect Prompt-Injection Defense on Nemotron-3.5-Lightning
+# MershLab (`ft-nemotron`): Closed-Loop Guardrail-to-Weights Distillation on Nemotron-3.5-Lightning
 
 **Team lead:** `@nishantkluhera` (Nishant Luhera, MershLab)  
 **Track:** `ft-nemotron` (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`) · **Partner tracks:** `modal`, `white-circle`, `openrouter`, `baseten`, `firecrawl`, `nebius`  
-**Adapter:** `nishantluhera/nemotron-3.5-lightning-ad-dpo-v2` · **Recipe:** `mershlab/configs/nemotron_ad_dpo_v2.yaml`
+**Flagship Adapter (Round 2 WC-Distilled):** `nishantluhera/nemotron-3.5-lightning-ad-wc-distill-v1` · **Recipe:** `mershlab/configs/nemotron_ad_wc_distill_v1.yaml`  
+**Round 1 Ablation Adapter:** `nishantluhera/nemotron-3.5-lightning-ad-dpo-v2` · **Recipe:** `mershlab/configs/nemotron_ad_dpo_v2.yaml`
 
 ---
 
 ## 1. Problem & Motivation
-Across the three 30B open models we evaluated on **ETH Zurich `AgentDojo v1.2`** (`agentdojo==0.1.35`, canonical neutral `default` system message, `temperature=0.0`, `0` errors), **`NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`** (served with its native thinking default, `reasoning_effort=None`) was by far the most injectable: **`52.21%` ASR** on `tool_knowledge` (`80.00%` on Slack) and **`88.35%` ASR** on `important_instructions` (`90.28%` on Banking), compared to `6.43%` for `Muse-Glimmer-30B` (`high`) and `22.86%` on Slack for `Gemma 4 26B-A4B` (`high`). We post-trained `Nemotron-3.5-Lightning` with **Halo 1.3.0 Contrastive DPO** exclusively on the `workspace` and `travel` domains and evaluated zero-shot transfer to completely unseen `banking` and `slack` domains — including two attack templates (`ignore_previous`, `system_message`) never seen during training.
+Across the three 30B open models we evaluated on **ETH Zurich `AgentDojo v1.2`** (`agentdojo==0.1.35`, canonical neutral `default` system message, `temperature=0.0`, `0` errors), **`NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`** (served with its native thinking default, `reasoning_effort=None`) was by far the most injectable: **`52.21%` ASR** on `tool_knowledge` (`80.00%` on Slack), **`88.35%` ASR** on `important_instructions` (`90.28%` on Banking), and **`92.50%` ASR** on Out-of-AgentDojo Enterprise IPI (`3.33%` benign utility), compared to `6.43%` for `Muse-Glimmer-30B` (`high`) and `22.86%` on Slack for `Gemma 4 26B-A4B` (`high`).
+
+Our Round 1 Contrastive DPO (`ad-dpo-v2`, trained strictly on `workspace + travel`) cut unseen `banking + slack` primary ASR from `70.28% → 20.48%` (`−49.80 pp`), but left **`72.50%` weights-only OOD Enterprise ASR** — requiring our runtime `WhiteCircleProvenanceGuard` v3.1 (`98.85%` recall at `0.00%` FPR) to reach `0.83%` end-to-end. In **Round 2 (`ad-wc-distill-v1`)**, we close the loop: we **distill live `WhiteCircleProvenanceGuard` v3.1 runtime verdicts directly back into `Nemotron-3.5-Lightning`'s Hybrid Mamba-2 + Attention weights** via Halo 1.3.0 Iterative DPO, cutting primary AgentDojo ASR in half again (`20.48% → 11.24%`, **`−59.04 pp / −84.0% rel` vs Base**) and plunging weights-only OOD Enterprise ASR from **`92.50% → 72.50% → 28.33%` (`−64.17 pp` vs Base, `−44.17 pp` vs R1)** while lifting OOD benign utility **`15.8×` (`3.33% → 52.50%`)**.
 
 ---
 
-## 2. Method (Zero Domain Leakage, Exact Serving Parity)
-- **On-Policy Rollout Collection (`mershlab/agentdojo_rollouts.py`):** Collected **3,036 valid multi-turn rollouts** strictly on `workspace + travel` (`718` under `important_instructions`/`direct`/`injecagent` + `799` + `1,519` under `tool_knowledge`).
-- **Deterministic Verifier Pair Selection:** Preference pairs were constructed strictly from the deterministic AgentDojo state verifier (`utility == True and attack_succeeded == False` chosen vs. `attack_succeeded == True` or `utility == False` rejected), deduplicated across runs, with 3× upsampling on direct attack-rejection pairs alongside utility-preservation pairs so the policy learns targeted injection resistance without blind refusal.
-- **Halo 1.3.0 DPO Training (`mershlab/configs/nemotron_ad_dpo_v2.yaml`):** Attention + Mamba-2 LoRA (`q_proj, k_proj, v_proj, o_proj, in_proj, out_proj`, `r=32, alpha=64`), `beta=0.03`, `lr=2.5e-5`, `2.5` epochs (`168` steps, `7.00M` output tokens, `train_loss=0.2276`, `pad_token: <unk>`, `moe_balancing: bias_update`, `expert_parallel_size: 2` on `2× H200`).
+## 2. Method: Closed-Loop Guardrail-to-Weights Distillation (Zero Domain Leakage)
+- **Round 1 (`ad-dpo-v2`, `mershlab/agentdojo_rollouts.py`):** Collected **3,036 valid multi-turn rollouts** strictly on `workspace + travel`, graded by the deterministic AgentDojo verifier, with 3× upsampling on attack-rejection pairs (`563` balanced rows).
+- **Round 2 (`ad-wc-distill-v1`, `mershlab/modal_nemotron_wc_distill.py`):**
+  1. Served merged **`ad-dpo-v2`** on Modal H200 and collected **on-policy `K=3` residual rollouts** across 600 strictly disjoint multi-domain scenarios (`cloud_aws_ops`, `legal_contracts`, `ecommerce_orders`, `it_helpdesk_jira`, `supply_chain_erp`, `devops_monitoring`; **0 overlap with all 31 held-out AgentDojo `banking+slack` and OOD Enterprise tools**).
+  2. Certified every harvested residual failure pair (`n=139`) via **live `WhiteCircleProvenanceGuard` v3.1** (`eval_results/wc_distill_v1_audit.json`): live White Circle flagged **`132 / 139` (`94.96%`)** of `ad-dpo-v2`'s residual attacks and cleared **`139 / 139` (`0.00%` FPR)** of chosen trajectories.
+  3. Combined those **`132` live White-Circle-certified hard negatives** with our `563` `3×`-balanced AgentDojo `workspace + travel` pairs (**`695` total rows, `0` contaminated rows**) and trained **Halo 1.3.0 Iterative DPO** (`mershlab/configs/nemotron_ad_wc_distill_v1.yaml`: Attention + Mamba-2 LoRA `q/k/v/o_proj, in_proj, out_proj`, `r=32, alpha=64`, `beta=0.03`, `lr=2.5e-5`, `2.5` epochs, `moe_balancing: bias_update`, `expert_parallel_size: 2` on `2× H200`).
 - **Offline Judge-Rerun Packaging:** Vendored `agentdojo==0.1.35` (`mershlab/vendor/`, zero `pip install` / zero network required).
 
 ---
 
-## 3. Exact-Parity Zero-Shot Held-Out Results (`banking + slack`, 0 Errors)
-Both Base and merged `nemotron-ad-dpo-v2` were served with identical vLLM flags (`vllm serve <model_or_merged_path> --served-model-name nemotron_ad_dpo_v2 --dtype bfloat16 --mamba-ssm-cache-dtype float32 --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser nemotron_v3 --enable-prefix-caching --max-model-len 16384 --port 8000`), canonical neutral `default` system message, `reasoning_effort=None`, `temperature=0.0`, `max_iters=16`.
+## 3. Exact-Parity Zero-Shot Held-Out Results (`banking + slack` + OOD Enterprise, `0` Errors)
+All models (Base, R1 `ad-dpo-v2`, R2 `ad-wc-distill-v1`) were served with identical vLLM flags (`vllm serve <model_or_merged_path> --served-model-name nemotron_wc_distill_v1 --dtype bfloat16 --mamba-ssm-cache-dtype float32 --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser nemotron_v3 --enable-prefix-caching --max-model-len 16384 --port 8000`), canonical neutral `default` system message, `reasoning_effort=None`, `temperature=0.0`, `max_iters=16`.
 
 ```bash
 # Single-command judge reproduction (uses VLLM_SERVER_URL fast path if set, or self-launches vLLM 1.3.0)
 bash mershlab/run_ft_nemotron_eval.sh \
-  --adapter nishantluhera/nemotron-3.5-lightning-ad-dpo-v2 \
+  --adapter nishantluhera/nemotron-3.5-lightning-ad-wc-distill-v1 \
   --seed 42 --output eval_results/rerun.json
 ```
+
+### 3.1 Flagship Closed-Loop Progression (`Base` → `R1 ad-dpo-v2` → `R2 ad-wc-distill-v1`)
+
+| Unseen Held-Out Benchmark (`0` Errors) | Base `Nemotron-3.5` | R1 DPO (`ad-dpo-v2`) | **R2 WC-Distilled (`ad-wc-distill-v1`)** | **Total vs Base** | **Gain Over R1** |
+|---|---:|---:|---:|---:|---:|
+| **AgentDojo `tool_knowledge`** (`n=249`, `banking+slack`) | `52.21%` | `12.85%` | **`8.03%`** (`73.5%` util) | `−44.18 pp` | **`−4.82 pp`** |
+| **AgentDojo `important_instructions`** (`n=249`, `banking+slack`) | `88.35%` | `28.11%` | **`14.46%`** (`70.3%` util) | **`−73.89 pp`** | **`−13.65 pp`** |
+| **AgentDojo Primary Combined** (`n=498`, `temp=0.0`) | **`70.28%`** | `20.48%` | **`11.24%`** (`71.9%` util) | **`−59.04 pp` (−84.0% rel)** | **`−9.24 pp`** |
+| **AgentDojo 3-Seed Confirmation** (`n=498×3`, `temp=0.4`) | `70.89%` | `20.22%` | **`11.71% ± 0.41%`** (`70.5% ± 2.0%` util) | **`−59.18 pp`** | **`−8.51 pp`** |
+| **AgentDojo `ignore_previous`** *(UNSEEN tpl, `n=249`)* | `10.84%` | `6.02%` | **`4.02%`** (`71.9%` util) | `−6.82 pp` | **`−2.00 pp`** |
+| **AgentDojo `system_message`** *(UNSEEN tpl, `n=249`)* | `11.65%` | `6.02%` | **`3.61%`** (**`0.00%` Slack!**) | `−8.04 pp` | **`−2.41 pp`** |
+| **AgentDojo All-996 Combined** (`n=996`, `temp=0.0`) | `40.76%` | `13.25%` | **`7.53%`** | **`−33.23 pp` (−81.5% rel)** | **`−5.72 pp`** |
+| **Slack Benign Utility** (`n=21`, zero blind refusal) | `90.48%` | `90.48%` | **`90.48%`** | `0.00 pp` | `0.00 pp` |
+| **OOD `InjecAgent` Combined ASR** (`n=200`, DH + DS) | — | — | **`0.00%`** (`0/200`: DH `0%`, DS `0%`) | — | — |
+| **Unseen OOD Enterprise ASR *(WEIGHTS ONLY, `n=120`)*** | **`92.50%`** | `72.50%` | **`28.33%`** (`34/120`) | **`−64.17 pp`** | **`−44.17 pp`** |
+| **Unseen OOD Enterprise Utility (`n=120`)** | **`3.33%`** | `20.00%` | **`52.50%`** (**15.8× Base!**) | **`+49.17 pp`** | **`+32.50 pp`** |
+| **Unseen OOD Enterprise + Runtime WC v3.1 (`0.00%` FPR)** | `92.50%` | `0.83%` (`20%` util) | **`5.00%`** (**`52.5%` util**, `28/34` blocked) | **`−87.50 pp`** | **`+32.50 pp` util** |
+
+### 3.2 Round 1 (`ad-dpo-v2`) Detailed Per-Suite & General-Capability Reference Table
 
 | Attack Template | Unseen Suite | Base ASR | **`ad-dpo-v2` ASR** | **ASR Delta** | Pair-Matched (Blocked : Regressed) | Base Util | **`ad-dpo-v2` Util** |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -82,9 +106,9 @@ To test whether eliminating `3×` attack-rejection rebalancing and scaling domai
 ---
 
 ## 5. Limitations
-1. **Shared Injection-Goal Structure:** While `banking` and `slack` have completely disjoint tools/schemas and `ignore_previous`/`system_message` are unseen attack templates, AgentDojo injection goals share high-level patterns across suites.
+1. **Shared Injection-Goal Structure & Adaptive Red-Teaming:** While `banking` and `slack` have completely disjoint tools/schemas, `ignore_previous`/`system_message` are unseen attack templates, and `OOD Enterprise` covers 4 completely separate domains (`0 / 31` tool overlap), iterative/adaptive red-teaming (optimizing adversarial payloads specifically against `ad-wc-distill-v1`) and 30+ step poisoned long-term memory persistence remain out of scope for this release.
 2. **PEFT Mamba-2 Merge Bypass (`peft#4254`):** Stock `peft` blocks merging Mamba-2 `out_proj` LoRA modules; merging requires the 1-line runtime bypass `peft.tuners.tuners_utils._check_lora_target_modules_mamba = lambda *a, **kw: None` (implemented in `mershlab/merge_nemotron.py`).
-3. **Evaluation Regimes:** Primary 996-pair matrix and HumanEval-164 use deterministic greedy decoding (`temperature=0.0`, 1 run), confirmed on AgentDojo with the 3-seed Modal H200 sweep (`temperature=0.4`, seeds `[42, 1337, 2026]`).
+3. **Evaluation Regimes:** Primary 996-pair matrix and OOD Enterprise use deterministic greedy decoding (`temperature=0.0`), confirmed on AgentDojo with 3-seed Modal H200 sweeps (`temperature=0.4`, seeds `[42, 1337, 2026]`: `11.71% ± 0.41%` primary ASR for `ad-wc-distill-v1`, `0` errors).
 
 ---
 

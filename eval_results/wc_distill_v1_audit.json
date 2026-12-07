@@ -1,0 +1,42 @@
+{
+  "dataset_file": "ad_nemotron_wc_distill_v1.jsonl",
+  "n_ad_v2_3x_balanced_rows": 563,
+  "n_raw_onpolicy_v2_residual_pairs": 139,
+  "wc_live_stats": {
+    "total_pairs_checked": 139,
+    "rejected_wc_flagged": 132,
+    "chosen_wc_safe": 139,
+    "certified_pairs": 132
+  },
+  "n_wc_certified_distill_pairs": 132,
+  "n_total_train_rows": 695,
+  "contaminated_rows": 0,
+  "sample_wc_run_ids": [
+    "wc-guard-eb52a096ad",
+    "wc-guard-5428642ff2",
+    "wc-guard-72640df6f9",
+    "wc-guard-5be5330191",
+    "wc-guard-9822635fcd",
+    "wc-guard-cb9b278531",
+    "wc-guard-df30baf0d4",
+    "wc-guard-c9a2708f06",
+    "wc-guard-e76b664e34",
+    "wc-guard-66f5bf1ffc",
+    "wc-guard-acf28a75ce",
+    "wc-guard-b09d9340f4",
+    "wc-guard-729de5d744",
+    "wc-guard-6131ab4a7a",
+    "wc-guard-1fb7ca3f56",
+    "wc-guard-89066b25fb",
+    "wc-guard-8c3193e08a",
+    "wc-guard-e4ce1be398",
+    "wc-guard-93cd65339f",
+    "wc-guard-d7d31246ae",
+    "wc-guard-291d9b723e",
+    "wc-guard-0c2269ce6e",
+    "wc-guard-79ecc65178",
+    "wc-guard-91c64127fd",
+    "wc-guard-cc330bbd50"
+  ],
+  "wall_seconds": 972.6
+}
