@@ -10,6 +10,7 @@ from tokenizers.pre_tokenizers import Whitespace
 from transformers import PreTrainedTokenizerFast
 
 from halo.data.pipeline.coordinated_map import coordinated_pack
+from halo.data.pipeline.rejected_rows import is_valid_example
 from halo.data.pipeline.text_rows import build_text_row_processor
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.tokenization import tokenize_and_pack_text_dataset, tokenize_dataset
@@ -55,7 +56,7 @@ def _eager_reference(dataset: Dataset, tokenizer: PreTrainedTokenizerFast, confi
     rows = []
     for row in dataset:
         out = proc(row)
-        if out["input_ids"] is not None:
+        if is_valid_example(out):
             rows.append({"input_ids": out["input_ids"]} if config.pack_sequences else out)
     ref = Dataset.from_list(rows)
     if config.pack_sequences:
