@@ -21,8 +21,8 @@ from halo.models.introspection.unwrapping import base_transformers_model
 
 logger = logging.getLogger(__name__)
 
-# Share of total GPU memory the adaptive checkpointing planner may fill; matches DENSE_BUDGET_FRACTION.
-_ADAPTIVE_GC_BUDGET_FRACTION = 0.85
+# Share of total GPU memory the adaptive checkpointing planner may fill; leaves 12% headroom for allocator variance.
+_ADAPTIVE_GC_BUDGET_FRACTION = 0.88
 # Extra per-layer safety factor over the measured saved-tensor activation footprint.
 _PER_LAYER_SAFETY_FACTOR = 1.12
 # Submodule attribute names of vision towers / projectors that are idle on text-only batches.
