@@ -447,7 +447,7 @@ def coordinated_pack(
         raise ValueError(f"Invalid packing strategy {strategy!r}: TRL packs with one of {sorted(_TRL_PACKERS)}.")
     operation_name = f"packing the {split} split"
     documents = dataset.remove_columns("attention_mask") if "attention_mask" in dataset.column_names else dataset
-    if not datasets.is_caching_enabled():
+    if not datasets.is_caching_enabled() and getattr(documents, "_indices", None) is None:
         if not len(documents):
             raise ValueError(f"Cannot pack the {split} split: it has no rows.")
         packer = _TRL_PACKERS[strategy]
