@@ -8,7 +8,7 @@ from __future__ import annotations
 import torch
 import torch.nn.functional as F
 from liger_kernel.transformers import LigerRMSNorm
-from liger_kernel.transformers.functional import liger_rotary_pos_emb
+from liger_kernel.transformers.rope import liger_rotary_pos_emb
 from transformers.models.muse_glimmer import modeling_muse_glimmer
 
 from halo.kernels.fused_glu import resolve_fused_glu_mul
