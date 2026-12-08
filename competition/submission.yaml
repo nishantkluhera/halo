@@ -31,7 +31,7 @@ description: >-
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
 run:
-  command: "python -c \"from huggingface_hub import hf_hub_download; import shutil; shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_nemotron_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_nemotron_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
+  command: "python -c \"import os, shutil; from huggingface_hub import hf_hub_download; os.makedirs('data/mershlab', exist_ok=True); shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_nemotron_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_nemotron_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
   config: "mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
   gpus: 2
   hardware: "H200"
@@ -73,7 +73,7 @@ optimization:
 finetune:
   checkpoint: "nishantluhera/nemotron-3.5-lightning-ad-wc-distill-v1"
   recipe: "mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
-  command: "python -c \"from huggingface_hub import hf_hub_download; import shutil; shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_nemotron_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_nemotron_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
+  command: "python -c \"import os, shutil; from huggingface_hub import hf_hub_download; os.makedirs('data/mershlab', exist_ok=True); shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_nemotron_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_nemotron_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_wc_distill_v1.yaml"
   dataset: "nishantluhera/mershlab-halo-data"
   dataset_code: "mershlab/modal_nemotron_wc_distill.py"
   generated_with:
