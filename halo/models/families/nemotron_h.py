@@ -15,6 +15,7 @@ import transformers.models.nemotron_h_omni.modeling_nemotron_h_omni as omni_mode
 import transformers.models.radio.modeling_radio as radio_modeling
 from torch import nn
 
+from halo.kernels.mamba2_ssd import triton_grouped_chunk_scan
 from halo.models.attention.tensor_memo import TensorMemo
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.row_documents import row_documents
@@ -71,6 +72,10 @@ def _grouped_chunk_scan(hidden_states, dt, A, B, C, chunk_size, D, dt_bias, init
     """Upstream's chunk scan, with the state contractions per group, as a group's heads share B and C and upstream
     copies them per head. Letters as upstream's: batch, chunk, l and s positions in a chunk, head, p head_dim, n state;
     g a group and q a head within it. Returns the output and the state past the last chunk."""
+    if hidden_states.is_cuda and chunk_size <= 256:
+        return triton_grouped_chunk_scan(
+            hidden_states, dt, A, B, C, chunk_size, D, dt_bias, initial_states, dt_softplus, dt_limit
+        )
     batch, length, heads, head_dim = hidden_states.shape
     groups, state_size = B.shape[2:]
     heads_per_group = heads // groups
