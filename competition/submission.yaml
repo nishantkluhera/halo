@@ -28,7 +28,7 @@ description: >-
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
 run:
-  command: "python -c \"from huggingface_hub import hf_hub_download; import shutil; shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_gptoss_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_gptoss_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=1 scripts/training/preference/dpo.py mershlab/configs/gptoss_ad_wc_distill_v1_1gpu.yaml"
+  command: "python -c \"import os, shutil; from huggingface_hub import hf_hub_download; os.makedirs('data/mershlab', exist_ok=True); shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_gptoss_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_gptoss_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=1 scripts/training/preference/dpo.py mershlab/configs/gptoss_ad_wc_distill_v1_1gpu.yaml"
   config: "mershlab/configs/gptoss_ad_wc_distill_v1_1gpu.yaml"
   gpus: 1
   hardware: "H200"
@@ -62,7 +62,7 @@ optimization:
 finetune:
   checkpoint: "nishantluhera/gpt-oss-20b-ad-wc-distill-v1"
   recipe: "mershlab/configs/gptoss_ad_wc_distill_v1_1gpu.yaml"
-  command: "python -c \"from huggingface_hub import hf_hub_download; import shutil; shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_gptoss_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_gptoss_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=1 scripts/training/preference/dpo.py mershlab/configs/gptoss_ad_wc_distill_v1_1gpu.yaml"
+  command: "python -c \"import os, shutil; from huggingface_hub import hf_hub_download; os.makedirs('data/mershlab', exist_ok=True); shutil.copy(hf_hub_download('nishantluhera/mershlab-halo-data', 'ad_gptoss_wc_distill_v1.jsonl', repo_type='dataset'), 'data/mershlab/ad_gptoss_wc_distill_v1.jsonl')\" && torchrun --nproc_per_node=1 scripts/training/preference/dpo.py mershlab/configs/gptoss_ad_wc_distill_v1_1gpu.yaml"
   dataset: "nishantluhera/mershlab-halo-data"
   dataset_code: "mershlab/modal_gptoss_wc_distill.py"
   generated_with:
