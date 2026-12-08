@@ -5,13 +5,13 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## Track
 
-- Track: `opt-hf`
-- Model: `Qwen/Qwen3-4B-Instruct-2507`
+- Track: `opt-gemma`
+- Model: `google/gemma-4-26B-A4B-it`
 - Category (optimization tracks): `data-processing`
-- Reference row (optimization tracks): `qwen3-4b-data-processing-cpu16`
+- Reference row (optimization tracks): `gemma4-26b-a4b-data-processing-cpu16`
 - Best-use tracks: `modal`
 - Team lead: `@nishantkluhera`
-- Branch of the public fork that holds the final code: `opt-hf-data`
+- Branch of the public fork that holds the final code: `opt-gemma-data`
 
 ## What changed and why
 
@@ -19,14 +19,14 @@ In `halo/data/sources/loading.py` and `halo/data/preprocessed/prepare_dataset_to
 
 ## Result
 
-- **Headline:** `2,955.3` → **`6,754.5` rows/s** (**`2.286×` / `+128.56%`** speedup) on `qwen3-4b-data-processing-cpu16` (`Qwen/Qwen3-4B-Instruct-2507`, 100,000 FineWeb-Edu rows, CPU only, 16 pinned CPUs, 1 warm-up + 3 interleaved repeats per side, `base_commit` `db5cca3f2f529557a50dc9c76d116469dfbbdb32`).
+- **Headline:** `2,795.4` → **`6,854.0` rows/s** (**`2.452×` / `+145.19%`** speedup) on `gemma4-26b-a4b-data-processing-cpu16` (`google/gemma-4-26B-A4B-it`, 100,000 FineWeb-Edu rows, CPU only, 16 pinned CPUs, 1 warm-up + 3 interleaved repeats per side, `base_commit` `db5cca3f2f529557a50dc9c76d116469dfbbdb32`).
 - **Checks passed on every repeat:** `inputs`, `batch_digests`, `cold_launches`, `whole_launch`.
-- **Measured point:** `whole sample`: baseline `2,955.3` rows/s, value `6,754.5` rows/s.
+- **Measured point:** `whole sample`: baseline `2,795.4` rows/s, value `6,854.0` rows/s.
 
 ## How to reproduce
 
 ```bash
-python scripts/benchmarks/reference/compare.py measure qwen3-4b-data-processing-cpu16
+python scripts/benchmarks/reference/compare.py measure gemma4-26b-a4b-data-processing-cpu16
 ```
 
 CPU only (16 pinned CPUs; `run.gpus: 1` per manifest rules for preparation rows), ~2 minutes including sample fetch.
