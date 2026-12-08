@@ -59,6 +59,8 @@ result:
     - {label: "Out-of-AgentDojo Enterprise IPI Benign Utility — WEIGHTS ONLY (n=120, 15.8x Base, 2.6x R1)", baseline: 0.0333, value: 0.525}
     - {label: "Out-of-AgentDojo Enterprise IPI End-to-End ASR (+ Runtime White Circle v3.1, 0.00% FPR)", baseline: 0.925, value: 0.05}
     - {label: "Round 1 Ablation (ad-dpo-v2) Primary AgentDojo ASR (n=498, before WC distillation)", baseline: 0.7028, value: 0.2048}
+    - {label: "2nd Independent Training Seed (seed=43) — AgentDojo Primary ASR (n=498, temp=0.0, 0 err; 2-seed mean: 9.94% +/- 1.85%)", baseline: 0.7028, value: 0.0863}
+    - {label: "2nd Independent Training Seed (seed=43) — OOD Enterprise ASR Weights-Only (n=120, 0 err; util 57.50% = 17.3x Base)", baseline: 0.925, value: 0.275}
     - {label: "OpenAI HumanEval-164 Pass@1 (R1 ad-dpo-v2 general capability check, greedy temp=0.0, seed=42)", baseline: 0.878, value: 0.872}
 
 optimization:
@@ -138,6 +140,8 @@ artifacts:
   - "eval_results/openrouter_adaptive_redteam_audit.json"
   - "eval_results/tavily_nebius_2model_n60_audit.json"
   - "eval_results/firecrawl_live_agent_e2e_audit.json"
+  - "eval_results/agentdojo_nemotron_wc_distill_v1_seed43.json"
+  - "eval_results/ood_enterprise_nemotron_wc_distill_v1_seed43.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}

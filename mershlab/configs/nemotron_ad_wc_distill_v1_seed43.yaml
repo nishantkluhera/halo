@@ -1,0 +1,56 @@
+# MershLab Halo 1.3.0 Closed-Loop Guardrail-to-Weights Distillation — NVIDIA Nemotron-3.5-Lightning-30B-A3B-BF16
+# Distills live WhiteCircleProvenanceGuard v3.1 runtime verdicts on on-policy ad-dpo-v2 residual failures
+# (6 disjoint enterprise domains, 0 overlap with FORBIDDEN_31_TOOLS) alongside 3x-balanced AgentDojo workspace+travel.
+# Launch on 2x H200 (public.ecr.aws/whitecircle/halo:hopper-1.3.0):
+#   torchrun --nproc_per_node=2 scripts/training/preference/dpo.py mershlab/configs/nemotron_ad_wc_distill_v1.yaml
+
+model_name_or_path: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+moe_balancing: bias_update
+pad_token: <unk>
+
+dataset:
+  - data/mershlab/ad_nemotron_wc_distill_v1.jsonl
+tools_field: tools
+test_size: 0.05
+
+expert_parallel_size: 1
+fp32_grad_reduce: true
+max_length: 8192
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - in_proj
+  - out_proj
+
+beta: 0.03
+loss_type: sigmoid
+seed: 43
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 2.5
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 2.5e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 5
+
+save_strategy: epoch
+save_total_limit: 1
+save_only_model: true
+output_dir: checkpoints/nemotron-ad-wc-distill-v1-seed43
+logging_steps: 1
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2
