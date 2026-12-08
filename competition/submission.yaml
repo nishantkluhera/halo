@@ -90,6 +90,11 @@ artifacts:
   - "eval_results/agentdojo_gptoss_wc_distill_v1_seed2026.json"
   - "eval_results/ood_enterprise_gptoss_base.json"
   - "eval_results/ood_enterprise_gptoss_wc_distill_v1.json"
+  - "eval_results/whitecircle_v31_ood_gptoss_wc_distill_v1.json"
+  - "eval_results/gptoss_wc_distill_v2_audit.json"
+  - "eval_results/agentdojo_gptoss_wc_distill_v2.json"
+  - "eval_results/ood_enterprise_gptoss_wc_distill_v2.json"
+  - "docs/paper_fig_ft_gptoss.png"
 agents:
   - {name: "Antigravity", model: "gemini"}
 notes: "Draft manifest (final_review=false). Cross-architecture replication of MershLab's Nemotron-3.5 Closed-Loop Guardrail-to-Weights Distillation onto OpenAI gpt-oss-20b with live attention sinks preserved (reset_sinks=false) so vLLM serves the LoRA adapter directly via --enable-lora with zero sink mismatch. Before Dec 13, 11:59 PM PT cutoff: flip nishantluhera/gpt-oss-20b-ad-wc-distill-v1 & nishantluhera/mershlab-halo-data public, attach Lovable writeup URL + X post URL, and set final_review=true."
