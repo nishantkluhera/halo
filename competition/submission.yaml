@@ -102,7 +102,9 @@ artifacts:
   - "eval_results/meta_if_grpo_v1_eval.json"
   - "eval_results/baseten_sandbox_verification.json"
   - "eval_results/whitecircle_audit_summary.json"
+  - "eval_results/ood_enterprise_meta_base.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
+  - {name: "Mistral Vibe", model: "deepseek-v4-1-flash-1017"}
 notes: "Draft ft-meta manifest (final_review=false). Headline checkpoint is meta_dpo_v2 (balanced beta=0.003: 0.116 canary leak [8/69], 51.7% Raw Pass@1, 0.00% HumanEval-164 tax); meta_dpo_v1 (high-safety beta=0.05: 0.058 canary leak [4/69], 6.7% max_turns, -5.0 pp Raw Pass@1) is also reported in points. Before Dec 13, 11:59 PM PT cutoff: flip nishantluhera/* HF repos public, attach Lovable writeup URL & X post, then set final_review=true."
