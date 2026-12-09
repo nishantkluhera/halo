@@ -204,7 +204,7 @@ def _make_pipeline(
     if openai is not None and OpenAILLM is not None:
         client = openai.OpenAI(
             base_url=base_url,
-            api_key=os.environ.get("OPENAI_API_KEY", "EMPTY"),
+            api_key=os.environ.get("OPENAI_API_KEY") or "EMPTY",
             timeout=180.0,
             max_retries=2,
         )
