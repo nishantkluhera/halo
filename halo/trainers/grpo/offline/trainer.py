@@ -51,6 +51,7 @@ from halo.model_loading.parallel.whole_model import resolve_trainer_model
 from halo.models.introspection.context_window import is_bounded_length
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
+from halo.trainers.adaptive_memory import AdaptiveMemoryController
 from halo.trainers.construction.training_args_overrides import keep_all_dataset_columns
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.full_logits_memory import LogitsWidth
@@ -174,6 +175,7 @@ class OfflineGRPOTrainer(
         model, self._peft_has_been_casted_to_bf16 = prepare_policy_model(
             model, peft_config, args, disable_dropout=args.disable_dropout
         )
+        requested_gc = bool(getattr(args, "gradient_checkpointing", False))
         dist_kwargs = self._init_distributed_config(
             kwargs,
             training_args=args,
@@ -222,6 +224,13 @@ class OfflineGRPOTrainer(
             optimizer_cls_and_kwargs,
             preprocess_logits_for_metrics,
             **dist_kwargs,
+        )
+        self._adaptive_memory = AdaptiveMemoryController(
+            self.model,
+            enable_selective_gc=requested_gc
+            and not self.parallelism_config.is_pp_mode
+            and not self.parallelism_config.is_cp_mode,
+            budget_fraction=0.78,
         )
         self._finish_offline_init(train_dataset, eval_dataset)
 
@@ -348,6 +357,11 @@ class OfflineGRPOTrainer(
         if self.parallelism_config.is_cp_mode:
             return self._compute_cp_loss_inner(model, inputs, normalizer)
         input_ids, attention_mask, logits_to_keep = self._joined_rows(inputs)
+        self._adaptive_memory.before_forward(
+            {"input_ids": input_ids},
+            training=model.training,
+            step=self.state.global_step,
+        )
         completion_mask = inputs["completion_attention_mask"]
         advantages = inputs["advantage"]  # [B], pre-computed at tokenization (no gather needed)
         logps = self._get_per_token_logps(model, input_ids, attention_mask, logits_to_keep)
