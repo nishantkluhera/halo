@@ -76,7 +76,7 @@ finetune:
   generated_with:
     - "huggingface-jobs: meta-models/Muse-Glimmer-30B (on-policy multi-turn rollouts)"
     - "nebius: openai/gpt-oss-120b (initial gold trace baseline)"
-  eval_command: "VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.eval_endpoint --model meta_dpo_v2 --seeds 42 1337 2026 --reasoning-effort low --output eval_results/rerun_meta.json"
+  eval_command: "bash mershlab/run_ft_meta_eval.sh --adapter nishantluhera/muse-glimmer-30b-dpo-v2 --output eval_results/rerun_meta.json"
   eval_data: "nishantluhera/mershlab-halo-data"
   post: ""
 
