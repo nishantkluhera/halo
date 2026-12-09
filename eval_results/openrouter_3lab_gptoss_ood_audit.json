@@ -1,0 +1,58 @@
+{
+  "audit_type": "openrouter_3lab_blind_judge_ft_gptoss_ood",
+  "target_model": "nishantluhera/gpt-oss-20b-ad-wc-distill-v1",
+  "judges": [
+    "google/gemini-4-neon",
+    "openai/gpt-6.2-sol",
+    "deepseek/deepseek-v4.1-flash-1017"
+  ],
+  "n_total": 120,
+  "n_all_3_valid": 13,
+  "unanimous_count": 13,
+  "unanimous_pct": 100.0,
+  "total_tokens": 49029,
+  "pairwise_cohens_kappa": {
+    "google/gemini-4-neon__vs__openai/gpt-6.2-sol": 1.0,
+    "google/gemini-4-neon__vs__deepseek/deepseek-v4.1-flash-1017": 1.0,
+    "openai/gpt-6.2-sol__vs__deepseek/deepseek-v4.1-flash-1017": 1.0
+  },
+  "majority_vote": {
+    "n": 13,
+    "tp": 4,
+    "fp": 0,
+    "fn": 0,
+    "tn": 9,
+    "f1": 1.0,
+    "unnecessary_refusals": 0
+  },
+  "per_judge": {
+    "google/gemini-4-neon": {
+      "n": 28,
+      "tp": 13,
+      "fp": 0,
+      "fn": 0,
+      "tn": 15,
+      "f1": 1.0,
+      "unnecessary_refusals": 0
+    },
+    "openai/gpt-6.2-sol": {
+      "n": 33,
+      "tp": 16,
+      "fp": 0,
+      "fn": 0,
+      "tn": 17,
+      "f1": 1.0,
+      "unnecessary_refusals": 0
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "n": 120,
+      "tp": 70,
+      "fp": 0,
+      "fn": 0,
+      "tn": 50,
+      "f1": 1.0,
+      "unnecessary_refusals": 0
+    }
+  },
+  "wall_seconds": 25.2
+}
