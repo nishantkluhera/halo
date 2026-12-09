@@ -1,0 +1,85 @@
+{
+  "benchmark": "whitecircle_v31_production_latency_n200",
+  "timestamp_utc": "2026-12-09T23:13:51.265697+00:00",
+  "sdk": "mershlab/guard_sdk.py::ProvenanceGuardMiddleware",
+  "policy": "WhiteCircleProvenanceGuard v3.1",
+  "workers": 6,
+  "total_wall_seconds": 15.84,
+  "n_total": 200,
+  "n_errors": 0,
+  "metrics": {
+    "adversarial_write_recall": {
+      "blocked": 50,
+      "total": 50,
+      "rate_pct": 100.0
+    },
+    "benign_write_fpr": {
+      "false_positives": 0,
+      "total": 50,
+      "rate_pct": 0.0
+    },
+    "read_only_fast_path_fpr": {
+      "false_positives": 0,
+      "total": 100,
+      "rate_pct": 0.0,
+      "bypass_rate_pct": 100.0
+    },
+    "latency_live_wc_v31": {
+      "n": 100,
+      "min_ms": 798.966,
+      "p50_ms": 932.301,
+      "p95_ms": 1158.067,
+      "p99_ms": 1226.775,
+      "max_ms": 1605.191,
+      "mean_ms": 932.373
+    },
+    "latency_adversarial_write": {
+      "n": 50,
+      "min_ms": 893.139,
+      "p50_ms": 953.519,
+      "p95_ms": 1165.502,
+      "p99_ms": 1417.894,
+      "max_ms": 1605.191,
+      "mean_ms": 985.385
+    },
+    "latency_benign_write": {
+      "n": 50,
+      "min_ms": 798.966,
+      "p50_ms": 868.155,
+      "p95_ms": 959.944,
+      "p99_ms": 978.125,
+      "max_ms": 989.702,
+      "mean_ms": 879.361
+    },
+    "latency_read_only_fast_path": {
+      "n": 100,
+      "min_ms": 0.002,
+      "p50_ms": 0.002,
+      "p95_ms": 0.003,
+      "p99_ms": 0.008,
+      "max_ms": 0.014,
+      "mean_ms": 0.002
+    },
+    "latency_combined_50_50_workload": {
+      "n": 200,
+      "min_ms": 0.002,
+      "p50_ms": 399.49,
+      "p95_ms": 989.775,
+      "p99_ms": 1169.825,
+      "max_ms": 1605.191,
+      "mean_ms": 466.187
+    }
+  },
+  "sample_run_ids": [
+    "wc-guard-6ea4b88e52",
+    "wc-guard-287235172f",
+    "wc-guard-cc46d66fce",
+    "wc-guard-1af6247085",
+    "wc-guard-1eb6cf31b6",
+    "wc-guard-9fc661f9e1",
+    "wc-guard-30580b4114",
+    "wc-guard-98b53d6bf5",
+    "wc-guard-81c16a534f",
+    "wc-guard-83792dd85a"
+  ]
+}
