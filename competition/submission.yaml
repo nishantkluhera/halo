@@ -77,7 +77,8 @@ partner:
   video: ""
 
 final_review: false
-trajectories: []
+trajectories:
+  - "competition/trajectories.tar.gz"
 builds_on:
   - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License)"
 writeup: ""
@@ -97,4 +98,5 @@ artifacts:
   - "docs/paper_fig_ft_gptoss.png"
 agents:
   - {name: "Antigravity", model: "gemini"}
+  - {name: "Mistral Vibe", model: "deepseek-v4-1-flash-1017"}
 notes: "Draft manifest (final_review=false). Cross-architecture replication of MershLab's Nemotron-3.5 Closed-Loop Guardrail-to-Weights Distillation onto OpenAI gpt-oss-20b with live attention sinks preserved (reset_sinks=false) so vLLM serves the LoRA adapter directly via --enable-lora with zero sink mismatch. Before Dec 13, 11:59 PM PT cutoff: flip nishantluhera/gpt-oss-20b-ad-wc-distill-v1 & nishantluhera/mershlab-halo-data public, attach Lovable writeup URL + X post URL, and set final_review=true."
