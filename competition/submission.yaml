@@ -142,6 +142,7 @@ artifacts:
   - "eval_results/firecrawl_live_agent_e2e_audit.json"
   - "eval_results/agentdojo_nemotron_wc_distill_v1_seed43.json"
   - "eval_results/ood_enterprise_nemotron_wc_distill_v1_seed43.json"
+  - "eval_results/whitecircle_v31_ood_nemotron_wc_distill_v1_seed43.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
