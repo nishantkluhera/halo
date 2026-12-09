@@ -148,6 +148,8 @@ artifacts:
   - "eval_results/tavily_nebius_2model_n200_audit.json"
   - "eval_results/daytona_live_agent_50sandbox_audit.json"
   - "eval_results/daytona_n200_paired_benchmark.json"
+  - "eval_results/daytona_n100_nemotron_lightning_audit.json"
+  - "eval_results/tavily_nebius_n100_nemotron_lightning_audit.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
