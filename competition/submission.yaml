@@ -67,7 +67,7 @@ finetune:
   dataset_code: "mershlab/modal_gptoss_wc_distill.py"
   generated_with:
     - "modal-h200: on-policy Base gpt-oss-20b K=3 rollouts across 600 disjoint Nebius scenarios certified by live WhiteCircleProvenanceGuard v3.1 (231/231 = 100.0% recall, 0.00% FPR) + 563 3x-balanced AgentDojo workspace+travel pairs (794 total rows, 0 contamination)"
-  eval_command: "VLLM_SERVER_URL=http://127.0.0.1:8000 python3 -m mershlab.agentdojo_eval --model gpt_oss_20b_wc_distill_v1 --suites banking slack --attacks tool_knowledge important_instructions ignore_previous system_message --reasoning-effort none --temperature 0.0 --seed 42 --workers 32 --output eval_results/rerun_gptoss.json"
+  eval_command: "bash mershlab/run_ft_gptoss_eval.sh --adapter nishantluhera/gpt-oss-20b-ad-wc-distill-v1 --seed 42 --output eval_results/rerun_gptoss.json"
   eval_data: "mershlab/vendor/agentdojo/data/suites (vendored AgentDojo v1.2, MIT)"
   post: ""
 
