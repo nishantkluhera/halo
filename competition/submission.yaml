@@ -147,6 +147,7 @@ artifacts:
   - "eval_results/firecrawl_n150_live_web_agent_audit.json"
   - "eval_results/tavily_nebius_2model_n200_audit.json"
   - "eval_results/daytona_live_agent_50sandbox_audit.json"
+  - "eval_results/daytona_n200_paired_benchmark.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
