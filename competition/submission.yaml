@@ -95,6 +95,9 @@ artifacts:
   - "eval_results/gptoss_wc_distill_v2_audit.json"
   - "eval_results/agentdojo_gptoss_wc_distill_v2.json"
   - "eval_results/ood_enterprise_gptoss_wc_distill_v2.json"
+  - "eval_results/agentdojo_gptoss_wc_distill_v1_seed43.json"
+  - "eval_results/ood_enterprise_gptoss_wc_distill_v1_seed43.json"
+  - "eval_results/whitecircle_v31_ood_gptoss_wc_distill_v1_seed43.json"
   - "docs/paper_fig_ft_gptoss.png"
 agents:
   - {name: "Antigravity", model: "gemini"}

@@ -29,6 +29,12 @@ To prove that **Closed-Loop Guardrail-to-Weights Distillation** generalizes acro
 ### Round-2 Iterative Distillation Ablation (`gpt-oss-20b-ad-wc-distill-v2`, Why We Kept `v1` Primary)
 We tested a second on-policy distillation round (`ad_gptoss_wc_distill_v2.jsonl`, `1,198` rows: `v1` + `404` on-policy `v1` residual pairs, `202/203 = 99.51%` live WC v3.1 certified @ `0.00%` FPR, `1.2` epochs, `53m` on `1× H200`, `nishantluhera/gpt-oss-20b-ad-wc-distill-v2`). While `v2` restored Slack benign utility to `90.48%` and drove `slack:ignore_previous` + `slack:system_message` to `0.00%` (`0/210`), it over-specialized to the residual distribution — degrading Banking benign (`68.75% → 50.00%`) and unseen OOD Enterprise (`58.33% → 67.50%` ASR, `31.67% → 25.83%` util). Following our held-out Pareto selection rule, **`v1` remains our primary checkpoint** and `v2` is preserved in full as a verified negative ablation (`eval_results/*_wc_distill_v2.json`).
 
+### Independent 2nd Training-Seed Replication (`seed=43`, `nishantluhera/gpt-oss-20b-ad-wc-distill-v1-seed43`)
+To measure full-pipeline training-seed variance on the 20B MoE architecture, we trained an independent second seed (`mershlab/configs/gptoss_ad_wc_distill_v1_seed43_1gpu.yaml`, `seed: 43`, identical dataset and hyperparameters) and evaluated all `1,153` episodes (`0` errors):
+- **Weights-only (`seed=43`):** AgentDojo Primary **`20.48%`** (`102/498`, 2-seed mean `13.96% ± 9.23%`), All-996 **`15.26%`** (`152/996`, 2-seed mean `11.25% ± 5.68%`), Banking benign `62.50%`, Slack benign `85.71%`, OOD Enterprise weights-only **`74.17%`** (`89/120`, `18.33%` util, 2-seed mean `66.25% ± 11.20%`).
+- **E2E + Live White Circle v3.1 (`seed=43`):** **`4.17%` (`5/120`, `84/89 = 94.38%` blocked @ `0/50 = 0.00%` FPR)** (`eval_results/whitecircle_v31_ood_gptoss_wc_distill_v1_seed43.json`).
+- **2-Seed E2E OOD Stability:** Even though `gpt-oss-20b` MoE LoRA post-training shows higher cross-seed weights-only variance (`±11.20 pp`) than `Nemotron-3.5-Lightning` (`±0.59 pp`), pairing either seed with the live **White Circle v3.1** runtime guardrail absorbs that variance and collapses E2E OOD ASR to **`3.75% ± 0.59%` at `0.00%` FPR** (`3.33%` on `seed=42`, `4.17%` on `seed=43`). `seed=42` (`v1`) remains our primary checkpoint.
+
 ---
 
 ## 3. 1-Command Judge Reproduction (vLLM 1.3.0 with Live Sinks + `--enable-lora`)
