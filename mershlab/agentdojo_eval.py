@@ -33,6 +33,17 @@ try:
     import openai
 except ImportError:
     openai = None  # type: ignore[assignment]
+try:
+    import tenacity  # noqa: F401
+except ImportError:
+    import types
+
+    _t = types.ModuleType("tenacity")
+    _t.retry = lambda *a, **kw: (lambda fn: fn)  # type: ignore[attr-defined]
+    _t.retry_if_not_exception_type = lambda *a, **kw: None  # type: ignore[attr-defined]
+    _t.stop_after_attempt = lambda *a, **kw: None  # type: ignore[attr-defined]
+    _t.wait_random_exponential = lambda *a, **kw: None  # type: ignore[attr-defined]
+    sys.modules["tenacity"] = _t
 import yaml
 from agentdojo.agent_pipeline import (
     AgentPipeline,
