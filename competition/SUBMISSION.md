@@ -57,3 +57,11 @@ VLLM_SERVER_URL=http://127.0.0.1:8000 python3 -m mershlab.agentdojo_eval \
   --reasoning-effort none --temperature 0.0 --seed 42 --workers 32 \
   --output eval_results/rerun_gptoss.json
 ```
+
+---
+
+## 4. Agentic Engineering Workflow (`trajectories.tar.gz` — AWS Best Overall)
+Full scrubbed agent traces are archived in `competition/trajectories.tar.gz` (`Antigravity` + `Mistral Vibe`):
+- **Attention-Sink Serving-Parity Discovery:** Agents caught that resetting learned per-head sinks during DPO (`reset_sinks: true`) creates a silent train/serve graph mismatch under `vllm serve --enable-lora`, and pinned `reset_sinks: false` + `attn_implementation: eager` so single-server LoRA serving reproduces exact training math.
+- **Data-Driven Negative Ablation & 2-Seed Rigor:** Agents executed the Round-2 `v2` ablation, detected Banking (`−18.75 pp`) and OOD (`+9.17 pp`) regression, locked `v1` as primary, and ran independent `seed=43` (`1,153` episodes, `0` errors) showing live White Circle v3.1 collapses MoE LoRA cross-seed variance (`±11.20 pp`) to `3.75% ± 0.59%` E2E OOD at `0.00%` FPR.
+- **Judge-Proof Packaging:** Built self-contained `mershlab/run_ft_gptoss_eval.sh` and verified `0` errors across all `6,105` episodes.
