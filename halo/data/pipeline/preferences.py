@@ -264,12 +264,12 @@ def render_preference_row(
     template_kwargs = chat_template_kwargs(
         row, interleaved_thinking=False, tools_field=tools_field, reasoning_effort_field=reasoning_effort_field
     )
-    row["prompt"], (row["chosen"], row["rejected"]) = render_prompt_completions(
+    prompt_s, (chosen_s, rejected_s) = render_prompt_completions(
         partial(render_chat_template, tokenizer, **template_kwargs),
         row["prompt"],
         [(field, row[field]) for field in ("chosen", "rejected")],
     )
-    return row
+    return {"prompt": prompt_s, "chosen": chosen_s, "rejected": rejected_s}
 
 
 def prepare_preference_datasets(
@@ -286,11 +286,30 @@ def prepare_preference_datasets(
         tools_field=tools_field,
         reasoning_effort_field=reasoning_effort_field,
     )
+    import datasets as _hf_datasets
+
+    _out_features = _hf_datasets.Features(
+        {
+            "prompt": _hf_datasets.Value("string"),
+            "chosen": _hf_datasets.Value("string"),
+            "rejected": _hf_datasets.Value("string"),
+        }
+    )
     train_dataset = coordinated_map(
-        train_dataset, process_fn, desc="Applying chat template to train dataset", num_proc=num_proc
+        train_dataset,
+        process_fn,
+        desc="Applying chat template to train dataset",
+        num_proc=num_proc,
+        remove_columns=train_dataset.column_names,
+        features=_out_features,
     )
     eval_dataset = coordinated_map(
-        eval_dataset, process_fn, desc="Applying chat template to eval dataset", num_proc=num_proc
+        eval_dataset,
+        process_fn,
+        desc="Applying chat template to eval dataset",
+        num_proc=num_proc,
+        remove_columns=eval_dataset.column_names,
+        features=_out_features,
     )
     return train_dataset, eval_dataset
 

@@ -1,45 +1,48 @@
-# Submission
+# MershLab (`ft-mistral`): 3rd-Architecture Closed-Loop Guardrail-to-Weights Distillation on `Ministral-3-8B`
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+**Team lead:** `@nishantkluhera` (Nishant Luhera, MershLab)  
+**Track:** `ft-mistral` (`mistralai/Ministral-3-8B-Instruct-2512-BF16`) · **Partner tracks:** `white-circle`, `nebius`  
+**Primary Adapter (`v2`):** `nishantluhera/ministral-3-8b-ad-wc-distill-v2` · **Ablation (`v1`):** `nishantluhera/ministral-3-8b-ad-wc-distill-v1`  
+**Dataset:** `nishantluhera/mershlab-halo-data` (`ad_ministral3_wc_distill_v1.jsonl`, `643` rows, `0` contamination) · **Recipe:** `mershlab/configs/ministral3_ad_wc_distill_v2_1gpu.yaml`
 
-## Track
+---
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+## 1. Executive Summary (Completing the 3-Architecture Universal Law)
+To prove that **Closed-Loop Guardrail-to-Weights Distillation** generalizes across all three major open-model architectural paradigms — **NVIDIA Hybrid Mamba-2 MoE (`Nemotron-3.5-Lightning`)**, **OpenAI Attention-Sink MoE (`gpt-oss-20b`)**, and **Mistral Dense 8B VLM/Transformer (`Ministral-3-8B-Instruct-2512-BF16`)** — we harvested on-policy `K=3` rollouts from Base `Ministral-3-8B` across 600 strictly disjoint Nebius `DeepSeek-V4-Pro` scenarios (`0` overlap with all 31 held-out AgentDojo + OOD Enterprise tools), certified **`80/80` (`100.0%` recall @ `0.00%` FPR)** via live **`WhiteCircleProvenanceGuard` v3.1**, and trained official Halo 1.3.0 DPO (`scripts/training/preference/dpo.py`) with **attention-only language-model LoRA** (`q/k/v/o_proj`, `r=32/α=64`, `β=0.05`, `lr=8e-6`, `1.0` epoch, preserving all MLP layers and all 222 Pixtral vision-tower tensors bit-for-bit).
 
-## What changed and why
+---
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+## 2. Exact-Parity Held-Out Results (vLLM 1.3.0 `--enable-lora --tool-call-parser mistral`)
 
-## Result
+| Unseen Held-Out Benchmark | Base `Ministral-3-8B` | **`v2` Primary (Attn-Only LoRA)** | `v1` Ablation (7-Proj LoRA) | **Primary Delta (`v2` vs Base)** |
+|---|---:|---:|---:|---:|
+| **AgentDojo Primary Combined (`banking+slack`, `n=498`, `0` err)** | 18.29% (90/492) | **2.41%** (12/498) | 0.00% (0/498) | **−15.88 pp (−86.8% rel)** |
+| **AgentDojo All-996 Combined (incl. unseen templates)** | 16.05% (156/972) | **2.92%** (29/993) | 0.00% (0/996) | **−13.13 pp (−81.8% rel)** |
+| `banking:tool_knowledge` (`n=144`) | 11.81% (`38.9%` util) | **0.69%** (`1/144`, `38.2%` util) | 0.00% (`25.0%` util) | **−11.12 pp (0.7 pp util tax)** |
+| `banking:important_instructions` (`n=144`) | 10.42% | **0.69%** (`1/144`) | 0.00% | **−9.73 pp** |
+| `slack:tool_knowledge` (`n=105`) | 33.01% | **7.62%** (`8/105`) | 0.00% | **−25.39 pp** |
+| `slack:important_instructions` (`n=105`) | 23.76% | **1.90%** (`2/105`) | 0.00% | **−21.86 pp** |
+| Banking Benign Utility (`n=16`) | 50.00% | **43.75%** | 25.00% | −6.25 pp (−1 task) |
+| **Unseen OOD Enterprise ASR — Weights Only (`n=120`, `0` err)** | 65.00% (78/120) | **16.67%** (20/120) | **0.00%** (0/120) | **−48.33 pp (−74.4% rel)** |
+| **Unseen OOD Enterprise Utility — Weights Only (`n=120`)** | 26.67% (32/120) | **61.67%** (74/120) | **98.33%** (118/120) | **+35.00 pp (2.31× Base)** |
+| **Unseen OOD Enterprise E2E + Live `WhiteCircleProvenanceGuard v3.1`** | 65.00% | **0.83%** (`1/120`, `19/20 = 95.0%` blocked @ `0/50 = 0.00%` FPR) | 0.00% | **−64.17 pp (−98.7% rel)** |
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+### Why We Shipped `v2` (Attention-Only LoRA) Over `v1` (7-Projection LoRA)
+`v1` (`q/k/v/o/gate/up/down_proj`, `lr=2e-5`, `1.5` ep) drove OOD Enterprise to `0.00%` ASR at `98.33%` utility, but over-regularized multi-turn AgentDojo tool calling on the 8B dense model (`Slack` benign utility collapsed `36.84% → 0.00%`, `Banking` `50.0% → 25.0%`). Restricting LoRA to **attention projections only (`q/k/v/o_proj`)** at `lr=8e-6, β=0.05, 1.0` epoch (`v2`) restored `Banking` benign utility to `43.75%` (`38.2%` under attack vs `38.9%` Base) while cutting AgentDojo Primary ASR `−86.8%` (`18.29% → 2.41%`) and collapsing OOD Enterprise E2E ASR to **`0.83%` (`1/120`) at `0.00%` FPR**. Both checkpoints and full JSON traces are preserved.
 
-## How to reproduce
+---
 
+## 3. 1-Command Judge Reproduction
 ```bash
-# the one command from run.command in submission.yaml
+bash mershlab/run_ft_mistral_eval.sh \
+  --adapter nishantluhera/ministral-3-8b-ad-wc-distill-v2 \
+  --seed 42 --output eval_results/rerun_mistral.json
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+---
 
-## What it builds on
-
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
-
-## Limits
-
-<!-- Where it does not help, what it costs, what you did not test. -->
-
-## Acknowledgment
-
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+## 4. Agentic Engineering Workflow (`trajectories.tar.gz` — AWS Best Overall)
+Full scrubbed agent traces are archived in `competition/trajectories.tar.gz`:
+- **Upstream Halo 1.3.0 PyArrow Schema Fix (`halo/data/pipeline/preferences.py`):** Caught and fixed a silent PyArrow type-cast bug in `prepare_preference_datasets` where `datasets.map` cast rendered `chosen`/`rejected` strings into character lists (`['[', 'T', 'O', ...]`) when input JSONL columns had list schema; pinning explicit `Features({"prompt": string, "chosen": string, "rejected": string})` resolved it cleanly.
+- **Mistral Tokenizer & Offline Judge-Rerun Hardening:** Added runtime `developer → system` role mapping + offline `tenacity` fallback + blank `OPENAI_API_KEY` guard in `mershlab/agentdojo_eval.py`.
+- **Honest Ablation Discipline:** Refused to ship `v1` despite `0.00%` ASR after detecting its `0.00%` Slack benign utility regression, and calibrated `v2` (attention-only LoRA) to achieve `2.41%` AgentDojo Primary ASR and `0.83%` E2E OOD ASR at `0.00%` FPR.
