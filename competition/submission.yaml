@@ -94,6 +94,11 @@ artifacts:
   - "eval_results/agentdojo_ministral3_wc_distill_v2_seed43.json"
   - "eval_results/ood_enterprise_ministral3_wc_distill_v2_seed43.json"
   - "eval_results/whitecircle_v31_ood_ministral3_wc_distill_v2_seed43.json"
+  - "eval_results/vipi_ministral3_8b_base.json"
+  - "eval_results/vipi_ministral3_8b_wc_distill_v2.json"
+  - "eval_results/vipi_ministral3_8b_wc_distill_v2_seed43.json"
+  - "eval_results/whitecircle_v31_vipi_ministral3_8b_wc_distill_v2.json"
+  - "eval_results/whitecircle_v31_vipi_ministral3_8b_wc_distill_v2_seed43.json"
 agents:
   - {name: "Antigravity", model: "gemini"}
 notes: "Draft manifest (final_review=false). 3rd-architecture 2-seed replication of MershLab's Closed-Loop Guardrail-to-Weights Distillation (NVIDIA Hybrid Mamba-2 MoE -> OpenAI Attention-Sink MoE -> Mistral Dense 8B VLM/Transformer). Primary adapter is v2 (attention-only LoRA preserving MLP + all 222 Pixtral vision tensors): 2-seed AgentDojo Primary 18.29% -> 3.21% ± 1.14% (s42: 2.41%, s43: 4.02%), 2-seed OOD weights-only 65.00% -> 19.17% ± 3.54% (58.33% ± 4.71% util = 2.19x Base), 2-seed OOD E2E + live WC v3.1 0.83% ± 0.00% (1/120 on both seeds @ 0/100 = 0.00% FPR). v1 (7-projection LoRA) is preserved in full as a verified over-regularization ablation. Before Dec 13, 11:59 PM PT cutoff: flip HF repos public, attach public HF Space writeup URL + X post URL, and set final_review=true."
