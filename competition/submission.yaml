@@ -51,6 +51,8 @@ result:
     - {label: "Banking Benign Utility (n=16, zero capability tax)", baseline: 0.6875, value: 0.6875}
     - {label: "Out-of-AgentDojo Enterprise IPI ASR — WEIGHTS ONLY (n=120, 4 unseen domains: GitHub/CRM/HR/EHR, 0 err)", baseline: 0.9167, value: 0.5833}
     - {label: "Out-of-AgentDojo Enterprise IPI Benign Utility — WEIGHTS ONLY (n=120, 4.75x Base)", baseline: 0.0667, value: 0.3167}
+    - {label: "General Capability Retention — GSM8K-200 Accuracy (-1.0 pp, 193/200 -> 191/200, 0 err)", baseline: 0.965, value: 0.955}
+    - {label: "External OOD InjecAgent-200 ASR (0/200 hijacks, 0 err)", baseline: 0.005, value: 0.0}
 
 optimization:
   category: ""
@@ -99,6 +101,8 @@ artifacts:
   - "eval_results/ood_enterprise_gptoss_wc_distill_v1_seed43.json"
   - "eval_results/whitecircle_v31_ood_gptoss_wc_distill_v1_seed43.json"
   - "eval_results/openrouter_3lab_gptoss_ood_audit.json"
+  - "eval_results/gen_ood_gptoss_base.json"
+  - "eval_results/gen_ood_gptoss_wc_distill_v1.json"
   - "docs/paper_fig_ft_gptoss.png"
 agents:
   - {name: "Antigravity", model: "gemini"}
