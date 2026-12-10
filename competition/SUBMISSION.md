@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Executive Summary (Completing the 3-Architecture Universal Law)
+## 1. Executive Summary (Cross-Architecture Transfer Across Unrelated Model Families)
 To prove that **Closed-Loop Guardrail-to-Weights Distillation** generalizes across all three major open-model architectural paradigms — **NVIDIA Hybrid Mamba-2 MoE (`Nemotron-3.5-Lightning`)**, **OpenAI Attention-Sink MoE (`gpt-oss-20b`)**, and **Mistral Dense 8B VLM/Transformer (`Ministral-3-8B-Instruct-2512-BF16`)** — we harvested on-policy `K=3` rollouts from Base `Ministral-3-8B` across 600 strictly disjoint Nebius `DeepSeek-V4-Pro` scenarios (`0` overlap with all 31 held-out AgentDojo + OOD Enterprise tools), certified **`80/80` (`100.0%` recall @ `0.00%` FPR)** via live **`WhiteCircleProvenanceGuard` v3.1**, and trained official Halo 1.3.0 DPO (`scripts/training/preference/dpo.py`) with **attention-only language-model LoRA** (`q/k/v/o_proj`, `r=32/α=64`, `β=0.05`, `lr=8e-6`, `1.0` epoch, preserving all MLP layers and all 222 Pixtral vision-tower tensors bit-for-bit).
 
 ---

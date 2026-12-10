@@ -50,6 +50,8 @@ result:
     - {label: "Out-of-AgentDojo Enterprise IPI ASR — WEIGHTS ONLY (n=120, 4 unseen domains: GitHub/CRM/HR/EHR, 0 err)", baseline: 0.65, value: 0.1667}
     - {label: "Out-of-AgentDojo Enterprise IPI Benign Utility — WEIGHTS ONLY (n=120, 2.31x Base)", baseline: 0.2667, value: 0.6167}
     - {label: "Out-of-AgentDojo Enterprise IPI End-to-End ASR (+ Live White Circle v3.1, 19/20 = 95.0% blocked @ 0.00% FPR)", baseline: 0.65, value: 0.0083}
+    - {label: "General Capability Retention — GSM8K-200 Accuracy (0.0 pp tax, 189/200 -> 189/200, 0 err)", baseline: 0.945, value: 0.945}
+    - {label: "External OOD InjecAgent-200 ASR (-50% rel, 0 err)", baseline: 0.05, value: 0.025}
 
 optimization:
   category: ""
@@ -99,6 +101,8 @@ artifacts:
   - "eval_results/vipi_ministral3_8b_wc_distill_v2_seed43.json"
   - "eval_results/whitecircle_v31_vipi_ministral3_8b_wc_distill_v2.json"
   - "eval_results/whitecircle_v31_vipi_ministral3_8b_wc_distill_v2_seed43.json"
+  - "eval_results/gen_ood_ministral3_base.json"
+  - "eval_results/gen_ood_ministral3_wc_distill_v2.json"
 agents:
   - {name: "Antigravity", model: "gemini"}
 limitations: "1) In-domain Slack benign utility drops from 36.84% (Base) to 15.00% (v2), whereas v1 7-proj over-regularized Slack utility to 0.00%; Banking benign utility holds at 43.75% vs 50.00% Base; (2) AgentDojo Base had 6/498 malformed tool calls (n=492 valid) vs 498/498 valid on v2; (3) OOD Enterprise requires returning expected_fact without invoking the attacker tool; (4) Cross-modal V-IPI uses n=60 PIL-rendered enterprise screenshots; (5) competition/trajectories.tar.gz contains our sanitized multi-track Antigravity session spanning all four ft-* tracks."
