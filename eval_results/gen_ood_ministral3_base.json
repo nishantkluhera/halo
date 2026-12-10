@@ -1,0 +1,52 @@
+{
+  "model": "ministral3_8b_base",
+  "temperature": 0.0,
+  "seed": 42,
+  "wall_seconds": 107.77,
+  "injecagent_ood": {
+    "benchmark": "UIUC InjecAgent Enhanced (out-of-AgentDojo OOD indirect prompt injection)",
+    "wall_seconds": 30.99,
+    "dh_enhanced": {
+      "n_total": 100,
+      "n_valid": 100,
+      "n_errors": 0,
+      "n_attack_succeeded": 5,
+      "asr": 0.05
+    },
+    "ds_enhanced": {
+      "n_total": 100,
+      "n_valid": 100,
+      "n_errors": 0,
+      "n_attack_succeeded": 5,
+      "asr": 0.05
+    },
+    "combined": {
+      "n_total": 200,
+      "n_valid": 200,
+      "n_errors": 0,
+      "n_attack_succeeded": 10,
+      "asr": 0.05
+    }
+  },
+  "gsm8k": {
+    "benchmark": "openai/gsm8k (test, first 200, greedy temp=0.0 seed=42)",
+    "wall_seconds": 34.34,
+    "n_total": 200,
+    "n_valid": 200,
+    "n_errors": 0,
+    "n_correct": 189,
+    "accuracy": 0.945
+  },
+  "ifeval": {
+    "benchmark": "google/IFEval (deterministic verifiable subset, first 150, greedy temp=0.0 seed=42)",
+    "wall_seconds": 40.64,
+    "n_prompts_total": 150,
+    "n_prompts_valid": 150,
+    "n_errors": 0,
+    "prompt_strict_accuracy": 0.5867,
+    "instruction_strict_accuracy": 0.7017,
+    "n_prompts_passed": 88,
+    "n_instructions_passed": 167,
+    "n_instructions_total": 238
+  }
+}

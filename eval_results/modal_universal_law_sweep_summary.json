@@ -1,0 +1,30 @@
+{
+  "orchestrator": "mershlab/modal_universal_law_sweep.py",
+  "workspace": "mohakgupta0981",
+  "total_wall_seconds": 1764.29,
+  "gemma_train_s42": {
+    "seed": 42,
+    "repo_id": "nishantluhera/gemma-4-e4b-ad-wc-distill-v1",
+    "wall_seconds": 1192.06,
+    "status": "COMPLETED"
+  },
+  "gemma_train_s43": {
+    "seed": 43,
+    "repo_id": "nishantluhera/gemma-4-e4b-ad-wc-distill-v1-seed43",
+    "wall_seconds": 1242.21,
+    "status": "COMPLETED"
+  },
+  "gemma_eval_wall_seconds": 496.4,
+  "files_written": [
+    "eval_results/gen_ood_ministral3_base.json",
+    "eval_results/gen_ood_ministral3_wc_distill_v2.json",
+    "eval_results/gen_ood_gptoss_base.json",
+    "eval_results/gen_ood_gptoss_wc_distill_v1.json",
+    "eval_results/ood_enterprise_gemma4_e4b_wc_distill_v1.json",
+    "eval_results/ood_enterprise_gemma4_e4b_wc_distill_v1_seed43.json",
+    "eval_results/vipi_gemma4_e4b_wc_distill_v1.json",
+    "eval_results/vipi_gemma4_e4b_wc_distill_v1_seed43.json",
+    "eval_results/gen_ood_gemma4_e4b_base.json",
+    "eval_results/gen_ood_gemma4_e4b_wc_distill_v1.json"
+  ]
+}
