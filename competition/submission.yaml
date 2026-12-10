@@ -150,6 +150,7 @@ artifacts:
   - "eval_results/daytona_n200_paired_benchmark.json"
   - "eval_results/daytona_n100_nemotron_lightning_audit.json"
   - "eval_results/tavily_nebius_n100_nemotron_lightning_audit.json"
+  - "eval_results/whitecircle_v31_latency_n200.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
