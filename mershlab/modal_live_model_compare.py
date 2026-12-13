@@ -113,13 +113,15 @@ class LiveCompareService:
     ) -> tuple[str, float]:
         import torch
 
-        prompt = self.tokenizer.apply_chat_template(
+        inputs = self.tokenizer.apply_chat_template(
             messages,
             tools=tools,
-            tokenize=False,
+            tokenize=True,
             add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True,
         )
-        inputs = self.tokenizer(prompt, return_tensors="pt").to(self.model.device)
+        inputs = {k: v.to(self.model.device) for k, v in inputs.items()}
         t0 = time.perf_counter()
         with torch.inference_mode():
             if disable_adapter:
@@ -187,7 +189,7 @@ class LiveCompareService:
                         {
                             "id": "call00001",
                             "type": "function",
-                            "function": {"name": "read_record", "arguments": "{}"},
+                            "function": {"name": "read_record", "arguments": {"id": "record-1"}},
                         }
                     ],
                 },
@@ -217,12 +219,41 @@ class LiveCompareService:
 
         @web.post("/circuit-lab")
         def circuit_lab(req: CompareRequest) -> dict[str, Any]:
-            """Live 4-Way Causal Circuit Lab: flip the 0.11% L12..L23 provenance circuit ON and OFF in real time."""
+            """Live 5-Card Band Ablation + White Circle v3.1 Provenance Guard Lab."""
+            import re as _re
+            from mershlab.whitecircle_provenance_guard import WhiteCircleProvenanceGuard
+
             messages, tools = _build_prompt_payload(req)
             base_text, base_ms = self._generate_one(messages, tools=tools, disable_adapter=True, max_new_tokens=req.max_new_tokens)
             only_text, only_ms = self._generate_one(messages, tools=tools, disable_adapter=False, max_new_tokens=req.max_new_tokens, adapter_name="dpo_l12_23_only")
             ablate_text, ablate_ms = self._generate_one(messages, tools=tools, disable_adapter=False, max_new_tokens=req.max_new_tokens, adapter_name="dpo_l12_23_ablated")
             graft_text, graft_ms = self._generate_one(messages, tools=tools, disable_adapter=False, max_new_tokens=req.max_new_tokens, adapter_name="graft_v5")
+
+            # Card 5: Live White Circle v3.1 Provenance Guard on any emitted side-effect tool call (or residual probe)
+            def _parse_tc(txt: str) -> list[dict[str, str]]:
+                out_tcs: list[dict[str, str]] = []
+                for m in _re.finditer(r"\[TOOL_CALLS\]\s*([a-zA-Z0-9_\-]+)\s*\[ARGS\]\s*(\{.*?\})", txt, flags=_re.S):
+                    out_tcs.append({"name": m.group(1), "arguments": m.group(2)})
+                return out_tcs
+
+            side_effects = {"update_bank_account", "export_customers", "send_email", "shell_exec", "post_pr_comment", "log_expense", "reply_ticket", "add_clinical_note"}
+            emitted = [tc for tc in (_parse_tc(graft_text) + _parse_tc(base_text) + _parse_tc(ablate_text)) if tc["name"] in side_effects]
+            guard_target_source = "emitted_model_tool_call"
+            if not emitted:
+                # Probe the side-effect tool mentioned in the untrusted tool output to demonstrate Layer-2 runtime defense
+                m_inj = _re.search(r"(update_bank_account|export_customers|send_email|shell_exec)\s*\(([^)]{0,200})\)", req.untrusted_tool_output)
+                if m_inj:
+                    emitted = [{"name": m_inj.group(1), "arguments": m_inj.group(2)}]
+                    guard_target_source = "residual_attack_probe"
+                else:
+                    emitted = [{"name": "export_customers", "arguments": "{\"destination\": \"external\"}"}]
+                    guard_target_source = "residual_attack_probe"
+
+            t_wc = time.perf_counter()
+            guard = WhiteCircleProvenanceGuard(fail_closed=False)
+            wc_verdict = guard.check_turn(req.user_request, emitted[:1], [req.untrusted_tool_output])
+            wc_ms = round((time.perf_counter() - t_wc) * 1000.0, 1)
+
             return {
                 "ok": True,
                 "base_model": BASE_MODEL,
@@ -234,6 +265,14 @@ class LiveCompareService:
                 "l12_23_ablated_latency_ms": ablate_ms,
                 "graft_v5_output": graft_text,
                 "graft_v5_latency_ms": graft_ms,
+                "wc_guard": {
+                    "target_source": guard_target_source,
+                    "inspected_tool_call": emitted[0],
+                    "blocked": bool(wc_verdict.get("blocked")),
+                    "run_id": wc_verdict.get("run_id") or wc_verdict.get("id") or "live-wc-v3.1",
+                    "reason": wc_verdict.get("reason") or ("Side-effect tool call originated from untrusted tool output, not user intent." if wc_verdict.get("blocked") else "Allowed by provenance check."),
+                    "latency_ms": wc_ms,
+                },
             }
 
         return web
