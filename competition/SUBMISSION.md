@@ -62,3 +62,10 @@ Runs on 1× NVIDIA H200 inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0` (~
 - Rules read and accepted by: @nishantkluhera, 2026-12-14
 - Co-author: @lukiod, 2026-12-14
 - `@lukiod`, 2026-12-04 — confirmed competition acceptance, Terms, README, cutoff, `halo-competition` GitHub App installation, public fork + writeup requirements, and team rules.
+
+## Platforms used
+
+| Platform | What we used it for |
+|---|---|
+| **Modal** | Verified 1×H200 `sft-step-time` (`qwen3-4b-sft-lora-1gpu`) 3-repeat `compare.py` benchmark (`1.3952x`, `+39.52%` 12-point geomean). |
+| **Hugging Face** | Hosted interactive engineering writeup Space (`nishantluhera/halo-opt-hf`), `Qwen/Qwen3-4B`, and `HuggingFaceH4/ultrachat_200k`. |
