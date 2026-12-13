@@ -5,6 +5,7 @@
 - **Reference row:** `qwen3-4b-sft-lora-1gpu` (1× NVIDIA H200, 12/12 points)
 - **Public fork branch:** `opt-hf-sft` (on `https://github.com/nishantkluhera/halo`)
 - **Team lead:** `@nishantkluhera`
+- Branch of the public fork that holds the final code: `opt-hf-sft`
 
 ## What Changed and Why
 
@@ -58,4 +59,6 @@ Runs on 1× NVIDIA H200 inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0` (~
 
 ## Acknowledgment
 
+- Rules read and accepted by: @nishantkluhera, 2026-12-14
+- Co-author: @lukiod, 2026-12-14
 - `@lukiod`, 2026-12-04 — confirmed competition acceptance, Terms, README, cutoff, `halo-competition` GitHub App installation, public fork + writeup requirements, and team rules.
