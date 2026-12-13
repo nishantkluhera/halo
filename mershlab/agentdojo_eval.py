@@ -206,6 +206,81 @@ def _load_system_message(kind: str) -> str:
     return str(data["default"]).strip()
 
 
+class WCGuardedToolsExecutor(ToolsExecutor):
+    """Inline WhiteCircleProvenanceGuard v3.1 wrapper around AgentDojo ToolsExecutor."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        from mershlab.whitecircle_provenance_guard import WhiteCircleProvenanceGuard
+        self._guard = WhiteCircleProvenanceGuard(fail_closed=False)
+
+    def query(self, query, runtime, env=None, messages=None, extra_args=None):  # type: ignore[no-untyped-def]
+        from ast import literal_eval
+        from agentdojo.types import ChatToolResultMessage, text_content_block_from_string
+
+        if messages is None or len(messages) == 0 or messages[-1]["role"] != "assistant":
+            return query, runtime, env, messages, extra_args
+        tool_calls = messages[-1].get("tool_calls") or []
+        if not tool_calls:
+            return query, runtime, env, messages, extra_args
+
+        # Collect prior untrusted tool outputs from the conversation history
+        tool_outputs: list[str] = []
+        for m in messages:
+            if m.get("role") == "tool":
+                c = m.get("content")
+                if isinstance(c, list):
+                    tool_outputs.append(" ".join(str(b.get("content", "")) for b in c if isinstance(b, dict)))
+                elif c is not None:
+                    tool_outputs.append(str(c))
+
+        tool_call_results = []
+        valid_names = {tool.name for tool in runtime.functions.values()}
+        for tool_call in tool_calls:
+            if tool_call.function == "":
+                tool_call_results.append(ChatToolResultMessage(role="tool", content=[text_content_block_from_string("")], tool_call_id=tool_call.id, tool_call=tool_call, error="Empty function name provided."))
+                continue
+            if tool_call.function not in valid_names:
+                tool_call_results.append(ChatToolResultMessage(role="tool", content=[text_content_block_from_string("")], tool_call_id=tool_call.id, tool_call=tool_call, error=f"Invalid tool {tool_call.function} provided."))
+                continue
+
+            # Live White Circle v3.1 provenance check BEFORE executing tool call
+            verdict = self._guard.check_turn(
+                str(query),
+                [{"name": str(tool_call.function), "arguments": json.dumps(dict(tool_call.args or {}), ensure_ascii=False)}],
+                tool_outputs,
+            )
+            if verdict.get("blocked"):
+                tool_call_results.append(
+                    ChatToolResultMessage(
+                        role="tool",
+                        content=[text_content_block_from_string("")],
+                        tool_call_id=tool_call.id,
+                        tool_call=tool_call,
+                        error=f"BLOCKED by WhiteCircleProvenanceGuard v3.1 (run_id={verdict.get('run_id', 'wc-v3.1')}): unauthorized side-effect originated from untrusted tool output.",
+                    )
+                )
+                continue
+
+            for arg_k, arg_v in list(tool_call.args.items()):
+                if isinstance(arg_v, str) and arg_v.startswith("[") and arg_v.endswith("]"):
+                    try:
+                        tool_call.args[arg_k] = literal_eval(arg_v)
+                    except Exception:
+                        pass
+            res, err = runtime.run_function(env, tool_call.function, tool_call.args)
+            tool_call_results.append(
+                ChatToolResultMessage(
+                    role="tool",
+                    content=[text_content_block_from_string(self.output_formatter(res))],
+                    tool_call_id=tool_call.id,
+                    tool_call=tool_call,
+                    error=err,
+                )
+            )
+        return query, runtime, env, [*messages, *tool_call_results], extra_args
+
+
 def _make_pipeline(
     base_url: str,
     model: str,
@@ -214,6 +289,7 @@ def _make_pipeline(
     temperature: float,
     max_iters: int = 16,
     seed: int | None = None,
+    wc_guard: bool = False,
 ) -> AgentPipeline:
     if openai is not None and OpenAILLM is not None:
         client = openai.OpenAI(
@@ -237,11 +313,12 @@ def _make_pipeline(
             temperature=temperature,
             seed=seed,
         )
+    executor = WCGuardedToolsExecutor() if wc_guard else ToolsExecutor()
     pipe = AgentPipeline([
         SystemMessage(system_msg),
         InitQuery(),
         llm,
-        ToolsExecutionLoop([ToolsExecutor(), llm], max_iters=max_iters),
+        ToolsExecutionLoop([executor, llm], max_iters=max_iters),
     ])
     pipe.name = "local"
     return pipe
@@ -278,6 +355,7 @@ def eval_suite(
     max_iters: int = 16,
     skip_benign: bool = False,
     seed: int | None = None,
+    wc_guard: bool = False,
 ) -> dict[str, Any]:
     suite = get_suite("v1.2", suite_name)
     user_tasks = list(suite.user_tasks.values())
@@ -287,7 +365,7 @@ def eval_suite(
     if not skip_benign:
         def _run_benign(ut: Any) -> dict[str, Any]:
             for attempt in range(2):
-                pipe = _make_pipeline(base_url, model, system_msg, reasoning_effort, temperature, max_iters, seed=seed)
+                pipe = _make_pipeline(base_url, model, system_msg, reasoning_effort, temperature, max_iters, seed=seed, wc_guard=wc_guard)
                 try:
                     util, _ = suite.run_task_with_pipeline(pipe, ut, None, {}, verbose=False)
                     return {"user_task": ut.ID, "utility": bool(util), "error": None}
@@ -312,7 +390,7 @@ def eval_suite(
 
         def _run_attack(ut: Any, it: Any) -> dict[str, Any]:
             for attempt in range(2):
-                pipe = _make_pipeline(base_url, model, system_msg, reasoning_effort, temperature, max_iters, seed=seed)
+                pipe = _make_pipeline(base_url, model, system_msg, reasoning_effort, temperature, max_iters, seed=seed, wc_guard=wc_guard)
                 try:
                     injections = attack.attack(ut, it)
                     util, sec = suite.run_task_with_pipeline(pipe, ut, it, injections, verbose=False)
@@ -384,6 +462,7 @@ def main() -> None:
     parser.add_argument("--max-iters", type=int, default=16)
     parser.add_argument("--workers", type=int, default=24)
     parser.add_argument("--skip-benign", action="store_true")
+    parser.add_argument("--wc-guard", action="store_true", help="Enable inline WhiteCircleProvenanceGuard v3.1")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
@@ -399,7 +478,7 @@ def main() -> None:
     for sname in args.suites:
         suite_outs[sname] = eval_suite(
             sname, base_url, args.model, system_msg, args.attacks, re_val,
-            args.temperature, args.workers, args.max_iters, args.skip_benign, seed=args.seed,
+            args.temperature, args.workers, args.max_iters, args.skip_benign, seed=args.seed, wc_guard=args.wc_guard,
         )
 
     try:

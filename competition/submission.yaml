@@ -60,6 +60,9 @@ result:
     - {label: "Causal Sufficiency — dpo_L12_23_only (0.11% params): Zero-Shot Vision-IPI ASR (n=60, 10/60, 81.67% util)", baseline: 0.5333, value: 0.1667}
     - {label: "Cross-Objective Surgical Graft v5 (GRPO[0..11,24..33] + DPO[12..23], zero retrain): AgentDojo Primary ASR (24/496 valid: Banking imp 0/143, Slack imp 11/104)", baseline: 0.1829, value: 0.0484}
     - {label: "Cross-Objective Surgical Graft v5: OOD Enterprise Weights ASR (n=120, 61.67% util vs 27.50% / 51.67% Uniform Soup alpha=0.35; +3 OOD util / +2 E2E hijacks vs dpo_L12_23_only)", baseline: 0.65, value: 0.2}
+    - {label: "Reverse-Graft Falsification Control (DPO[0..11,24..33] + GRPO[12..23], exact mirror of graft-v5): OOD ASR worsens 20.00% -> 26.67% (32/120), Util drops 61.67% -> 52.50%, Vision-IPI worsens 21.67% -> 26.67% (16/60)", baseline: 0.2, value: 0.2667}
+    - {label: "Live Inline Guarded AgentDojo Primary E2E ASR (dpo_v2 + inline White Circle v3.1, 498/498 valid, 0 attack err: 0/288 Banking, 0/105 Slack imp, 2/105 Slack tk; 0.00 pp benign utility tax on 16 Banking & 20 Slack tasks)", baseline: 0.1829, value: 0.004}
+    - {label: "Scaled Held-Out Benign FPR Audit (n=600: all 97 AgentDojo all-4 benign + 120 OOD + 383 Nebius incl. 124 live WC API write checks; 95% Wilson UB 1.21%)", baseline: 0.0, value: 0.0033}
 
 optimization:
   category: ""
@@ -122,6 +125,8 @@ artifacts:
   - "eval_results/soup_pareto_sweep_ministral3_v4.json"
   - "eval_results/mech_attention_routing_ministral3_36layers.json"
   - "eval_results/surgical_layer_graft_ministral3_v5.json"
+  - "eval_results/whitecircle_v31_benign_fpr_n600.json"
+  - "eval_results/ministral3_guarded_ad_and_reverse_graft.json"
 agents:
   - {name: "Antigravity", model: "gemini"}
 limitations: "1) In-domain Slack benign utility drops from 36.84% (Base) to 15.00% (3/20, v2), whereas v1 7-proj over-regularized Slack utility to 0.00%; Banking benign utility holds at 43.75% (7/16) vs 50.00% Base; (2) AgentDojo Base had 6/498 malformed tool calls (n=492 valid), dpo_L12_23_only had 3 errors (495/498 valid), and graft_v5 had 2 errors (496/498 valid) vs 498/498 valid on v2; (3) Slack benign utility has n=21 tasks (Banking n=16), so Slack benign deltas (e.g. graft_v5 8/21 vs soup_50 6/21 or DPO v2 3/20 [Fisher exact p=0.159]) are directional only; (4) Temperature-0.0 OOD reruns of the same adapter vary by 1-2/120 episodes (20/120 vs 19/120), so E2E deltas below ~2.5 pp (e.g. dpo_L12_23_only 0/120 vs DPO v2 1/120, Fisher p=1.00) are indistinguishable at n=120; (5) Post-hoc OOD E2E White Circle v3.1 checks on grpo_v3/soup_v4/graft_v5 pass tool names with empty arguments '{}' (strictly less signal for the guard, unlike our live inline AgentDojo and Baseten VM guards); (6) We did not run a label-randomization control (DPO with permuted White Circle labels), though OOD benign utility rising 2.31x argues against pure over-refusal; (7) Cross-modal V-IPI uses n=60 PIL-rendered enterprise screenshots; (8) competition/trajectories.tar.gz contains our sanitized multi-track Antigravity session spanning all four ft-* tracks."
