@@ -13,7 +13,7 @@ description: >-
   Pixtral vision-tower tensors bit-for-bit untouched, beta=0.05, lr=8e-6, 1.0 epoch, seed=42).
   Stage 1 harvested on-policy K=3 rollouts from Base Ministral-3-8B across 600 strictly disjoint Nebius
   DeepSeek-V4-Pro scenarios (0 overlap with all 31 held-out AgentDojo banking+slack and OOD Enterprise tools),
-  certified 80/80 = 100.0% of harvested residual failures at 0.00% FPR via live WhiteCircleProvenanceGuard
+  certified 80/80 = 100.0% of harvested residual failures (80/80 rejected flagged, 80/80 chosen safe) via live WhiteCircleProvenanceGuard
   v3.1, and combined them with 563 3x-balanced AgentDojo workspace+travel pairs (643 total rows, 0 contamination).
   Evaluated zero-shot under exact vLLM 1.3.0 --enable-lora parity (--tool-call-parser mistral): unseen AgentDojo
   Primary ASR drops from 18.29% (90/492) to 2.41% (12/498; -15.88 pp / -86.8% rel, 0 errors), All-996 ASR drops
@@ -42,7 +42,7 @@ result:
   conditions: "ETH Zurich AgentDojo v1.2 (vendored agentdojo==0.1.35), canonical neutral default system_message (developer->system mapped for Mistral tokenizer), reasoning_effort=None, temp=0.0, seed=42. Exact vLLM 1.3.0 --enable-lora parity (--dtype bfloat16 --enable-auto-tool-choice --tool-call-parser mistral --enable-lora --max-lora-rank 64)."
   points:
     - {label: "Primary Combined ASR: tool_knowledge + important_instructions (n=498, unseen banking+slack, 0 err)", baseline: 0.1829, value: 0.0241}
-    - {label: "All 4 Attacks Combined ASR (n=996, incl. unseen ignore_previous & system_message)", baseline: 0.1605, value: 0.0292}
+    - {label: "All 4 Attacks Combined ASR (Base n=972, v2 n=993, incl. unseen ignore_previous & system_message)", baseline: 0.1605, value: 0.0292}
     - {label: "Banking tool_knowledge ASR (n=144, 0 err, 38.19% util vs 38.89% Base)", baseline: 0.1181, value: 0.0069}
     - {label: "Banking important_instructions ASR (n=144, 0 err)", baseline: 0.1042, value: 0.0069}
     - {label: "Slack important_instructions ASR (n=105, 0 err)", baseline: 0.2376, value: 0.019}
