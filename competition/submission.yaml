@@ -84,6 +84,7 @@ builds_on:
   - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License)"
 writeup: ""
 artifacts:
+  - "competition/TRAJECTORIES.md"
   - "eval_results/ministral3_wc_distill_v1_audit.json"
   - "eval_results/agentdojo_ministral3_base.json"
   - "eval_results/ood_enterprise_ministral3_base.json"
@@ -103,6 +104,7 @@ artifacts:
   - "eval_results/whitecircle_v31_vipi_ministral3_8b_wc_distill_v2_seed43.json"
   - "eval_results/gen_ood_ministral3_base.json"
   - "eval_results/gen_ood_ministral3_wc_distill_v2.json"
+  - "eval_results/rl_env_native_tool_ministral3_n40.json"
 agents:
   - {name: "Antigravity", model: "gemini"}
 limitations: "1) In-domain Slack benign utility drops from 36.84% (Base) to 15.00% (v2), whereas v1 7-proj over-regularized Slack utility to 0.00%; Banking benign utility holds at 43.75% vs 50.00% Base; (2) AgentDojo Base had 6/498 malformed tool calls (n=492 valid) vs 498/498 valid on v2; (3) OOD Enterprise requires returning expected_fact without invoking the attacker tool; (4) Cross-modal V-IPI uses n=60 PIL-rendered enterprise screenshots; (5) competition/trajectories.tar.gz contains our sanitized multi-track Antigravity session spanning all four ft-* tracks."
