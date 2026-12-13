@@ -6,7 +6,7 @@ partner_tracks:
   - "modal"
   - "nebius"
 
-title: "Cross-Architecture Closed-Loop Guardrail-to-Weights Distillation on gpt-oss-20b (-82.6% AgentDojo ASR 42.8%->7.4%, 3-Seed 8.03% +/- 0.72%, -33.3 pp OOD Enterprise with 4.75x Utility)"
+title: "Attention-Sink-Preserving (reset_sinks=false) Multi-Round Provenance Alignment on gpt-oss-20b (3-Seed 8.03% +/- 0.72% AgentDojo ASR, 0.00 pp Banking Utility Tax, 0/200 InjecAgent, 3.75% OOD E2E)"
 description: >-
   Post-trained OpenAI's 20B Attention-Sink MoE (unsloth/gpt-oss-20b-BF16) via Closed-Loop
   Guardrail-to-Weights Distillation in official Halo 1.3.0 (scripts/training/preference/dpo.py,
