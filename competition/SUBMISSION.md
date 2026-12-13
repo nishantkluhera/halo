@@ -44,3 +44,4 @@ Applies to `mode: text` offline preparation with fast HF tokenizers (`backend_to
 <!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
 
 - Rules read and accepted by: `@lukiod`, 2026-12-04
+- Rules read and accepted by: @nishantkluhera, 2026-12-14
