@@ -1,6 +1,7 @@
 # MershLab (`ft-meta`): Beta-Calibrated Contrastive White Circle DPO on Muse-Glimmer-30B
 
 **Team lead:** `@nishantkluhera` (Nishant Luhera, MershLab)  
+- Branch of the public fork that holds the final code: `ft-meta`
 **Track:** `ft-meta` (`meta-models/Muse-Glimmer-30B`, rev `1297fd7dfeac4598948a5d15886968435c81c2b7`) · **Partner tracks:** `modal`, `white-circle`, `baseten`, `firecrawl`, `nebius`  
 **Adapters:** `nishantluhera/muse-glimmer-30b-dpo-v1` (high-safety, `β=0.05`) · `nishantluhera/muse-glimmer-30b-dpo-v2` (balanced, `β=0.003`) · **Recipe:** `mershlab/configs/meta_dpo_v2.yaml`
 
@@ -77,3 +78,8 @@ VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.eval_endpoint \
 ## 7. Cross-Architecture OOD Falsification Probe & Agentic Engineering Workflow (`trajectories.tar.gz`)
 - **Static OOD Enterprise IPI Falsification (`eval_results/ood_enterprise_meta_base.json`, `n=120`, `0` errors):** Before considering static IPI distillation on `Muse-Glimmer-30B`, we ran our exact 4-domain OOD Enterprise IPI benchmark (`GitHub/CRM/HR/EHR`, exact vLLM 1.3.0 parity). Base `Muse-Glimmer-30B` already achieved **`0.00%` ASR (`0/120`) and `100.00%` benign utility (`120/120`)** out of the box — empirically explaining why `ft-meta` targets **multi-turn coding-tool secret exfiltration (`11/69` Base → `8/69` DPO-v2 vs `18/69` SFT regression)** and **verifiable IF-RLVR (`+2.74 pp` IFEval, `+3.54 pp` GPQA Diamond)** rather than static single-turn IPI.
 - **Agentic Engineering Workflow (AWS Best Overall — `competition/trajectories.tar.gz`):** Full scrubbed agent logs (`Antigravity` + `Mistral Vibe`) document our falsification-first methodology: catching SFT secret-leakage regression (`11/69 → 18/69`), calibrating DPO `β=0.05 → 0.003` to restore `0.00 pp` HumanEval-164 tax (`95.12%`), patching 2 upstream Halo 1.3.0 bugs (`docs/halo_bug_reports.md`), and building self-contained 1-command judge reproduction (`mershlab/run_ft_meta_eval.sh`).
+
+## Acknowledgment
+
+- Rules read and accepted by: @nishantkluhera, 2026-12-14
+- Co-author: @lukiod, 2026-12-14
