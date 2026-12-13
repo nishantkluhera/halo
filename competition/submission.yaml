@@ -93,6 +93,7 @@ builds_on:
   - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License) — used for external cross-model baseline comparison"
 writeup: ""
 artifacts:
+  - "competition/TRAJECTORIES.md"
   - "eval_results/muse_glimmer_base_3seed.json"
   - "eval_results/muse_glimmer_rsft_v1_3seed.json"
   - "eval_results/muse_glimmer_dpo_v1_3seed.json"
