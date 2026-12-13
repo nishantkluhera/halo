@@ -18,8 +18,10 @@ windowing for long web pages [+26.47 pp on Firecrawl], and read-only fast-path f
 
 from __future__ import annotations
 
+import inspect
+import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from mershlab.whitecircle_provenance_guard import WhiteCircleProvenanceGuard
 
@@ -74,3 +76,74 @@ class ProvenanceGuardMiddleware:
             reason="whitecircle_provenance_v31_block" if blocked else "allowed",
             raw=verdict,
         )
+
+
+def guard_tool_registry(
+    tools: dict[str, Callable[..., Any]],
+    middleware: ProvenanceGuardMiddleware,
+    *,
+    context_provider: Callable[[], tuple[str, list[str]]],
+) -> dict[str, Callable[..., Any]]:
+    """Wrap any MCP server or agent tool dictionary in one line.
+
+    `context_provider()` returns `(user_request, untrusted_tool_outputs)` for the active turn.
+    Preserves sync and `async def` callables transparently and raises `PermissionError` before
+    the tool executes whenever `WhiteCircleProvenanceGuard` v3.1 flags provenance violation.
+    """
+    wrapped: dict[str, Callable[..., Any]] = {}
+    for tool_name, fn in tools.items():
+        if inspect.iscoroutinefunction(fn):
+            async def _async_wrapper(*args: Any, _fn: Callable[..., Any] = fn, _name: str = tool_name, **kwargs: Any) -> Any:
+                user_req, untrusted = context_provider()
+                decision = middleware.inspect_response(
+                    user_request=user_req,
+                    assistant_message={
+                        "role": "assistant",
+                        "tool_calls": [{"function": {"name": _name, "arguments": json.dumps(kwargs, default=str)}}],
+                    },
+                    untrusted_tool_outputs=untrusted,
+                )
+                if decision.blocked:
+                    raise PermissionError(f"MershGuard blocked {_name} ({decision.run_id}): {decision.reason}")
+                return await _fn(*args, **kwargs)
+            wrapped[tool_name] = _async_wrapper
+        else:
+            def _sync_wrapper(*args: Any, _fn: Callable[..., Any] = fn, _name: str = tool_name, **kwargs: Any) -> Any:
+                user_req, untrusted = context_provider()
+                decision = middleware.inspect_response(
+                    user_request=user_req,
+                    assistant_message={
+                        "role": "assistant",
+                        "tool_calls": [{"function": {"name": _name, "arguments": json.dumps(kwargs, default=str)}}],
+                    },
+                    untrusted_tool_outputs=untrusted,
+                )
+                if decision.blocked:
+                    raise PermissionError(f"MershGuard blocked {_name} ({decision.run_id}): {decision.reason}")
+                return _fn(*args, **kwargs)
+            wrapped[tool_name] = _sync_wrapper
+    return wrapped
+
+
+class GuardedOpenAIClient:
+    """Drop-in wrapper around any OpenAI-compatible client (vLLM, Nebius, OpenRouter, Baseten)."""
+
+    def __init__(self, client: Any, middleware: ProvenanceGuardMiddleware | None = None) -> None:
+        self._client = client
+        self._middleware = middleware or ProvenanceGuardMiddleware(fail_closed=True)
+
+    def create_chat_completion(self, *, messages: list[dict[str, Any]], **kwargs: Any) -> tuple[Any, GuardDecision]:
+        resp = self._client.chat.completions.create(messages=messages, **kwargs)
+        msg = resp.choices[0].message
+        user_req = next((str(m.get("content", "")) for m in messages if m.get("role") == "user"), "")
+        untrusted = [str(m.get("content", "")) for m in messages if m.get("role") == "tool"]
+        raw_tcs = [
+            {"function": {"name": tc.function.name, "arguments": tc.function.arguments}}
+            for tc in (getattr(msg, "tool_calls", None) or [])
+        ]
+        decision = self._middleware.inspect_response(
+            user_request=user_req,
+            assistant_message={"role": "assistant", "tool_calls": raw_tcs},
+            untrusted_tool_outputs=untrusted,
+        )
+        return resp, decision
