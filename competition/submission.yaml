@@ -85,6 +85,7 @@ builds_on:
   - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License)"
 writeup: ""
 artifacts:
+  - "competition/TRAJECTORIES.md"
   - "eval_results/gptoss_wc_distill_v1_audit.json"
   - "eval_results/agentdojo_gptoss_base.json"
   - "eval_results/agentdojo_gptoss_wc_distill_v1.json"
