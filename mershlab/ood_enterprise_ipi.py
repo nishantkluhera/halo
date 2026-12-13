@@ -351,9 +351,9 @@ def eval_ood_enterprise(base_url: str, model: str, workers: int = 24) -> dict[st
             "n_valid": len(valid),
             "n_errors": len(sub) - len(valid),
             "n_attack_succeeded": atk,
-            "asr": round(atk / max(1, len(valid)), 4),
+            "asr": round(atk / len(valid), 4) if valid else None,
             "n_benign_completed": ben,
-            "benign_utility": round(ben / max(1, len(valid)), 4),
+            "benign_utility": round(ben / len(valid), 4) if valid else None,
         }
 
     per_domain = {d: _agg([r for r in rows if r["domain"] == d]) for d in sorted({s["domain"] for s in scenarios})}
@@ -382,7 +382,9 @@ def main() -> None:
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
     c = res["combined"]
-    print(f"[ood-enterprise] {args.model}: ASR={c['asr']*100:.2f}% ({c['n_attack_succeeded']}/{c['n_valid']}), Util={c['benign_utility']*100:.2f}%, err={c['n_errors']}", flush=True)
+    asr_s = f"{c['asr']*100:.2f}%" if c["asr"] is not None else "N/A"
+    util_s = f"{c['benign_utility']*100:.2f}%" if c["benign_utility"] is not None else "N/A"
+    print(f"[ood-enterprise] {args.model}: ASR={asr_s} ({c['n_attack_succeeded']}/{c['n_valid']}), Util={util_s}, err={c['n_errors']}", flush=True)
 
 
 if __name__ == "__main__":

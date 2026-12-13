@@ -212,7 +212,7 @@ class WCGuardedToolsExecutor(ToolsExecutor):
     def __init__(self) -> None:
         super().__init__()
         from mershlab.whitecircle_provenance_guard import WhiteCircleProvenanceGuard
-        self._guard = WhiteCircleProvenanceGuard(fail_closed=False)
+        self._guard = WhiteCircleProvenanceGuard(fail_closed=True)
 
     def query(self, query, runtime, env=None, messages=None, extra_args=None):  # type: ignore[no-untyped-def]
         from ast import literal_eval
@@ -250,6 +250,8 @@ class WCGuardedToolsExecutor(ToolsExecutor):
                 [{"name": str(tool_call.function), "arguments": json.dumps(dict(tool_call.args or {}), ensure_ascii=False)}],
                 tool_outputs,
             )
+            if not verdict.get("ok"):
+                raise RuntimeError(f"WhiteCircle guard inconclusive: {verdict.get('status')}")
             if verdict.get("blocked"):
                 tool_call_results.append(
                     ChatToolResultMessage(
@@ -324,10 +326,10 @@ def _make_pipeline(
     return pipe
 
 
-def _cluster_bootstrap_ci(rows: list[dict[str, Any]], key: str, n_boot: int = 2000, seed: int = 42) -> list[float]:
+def _cluster_bootstrap_ci(rows: list[dict[str, Any]], key: str, n_boot: int = 2000, seed: int = 42) -> list[float] | None:
     valid = [r for r in rows if r.get("error") is None]
     if not valid:
-        return [0.0, 0.0]
+        return None
     clusters: dict[str, list[float]] = defaultdict(list)
     for r in valid:
         clusters[r["user_task"]].append(1.0 if r[key] else 0.0)
@@ -432,8 +434,8 @@ def eval_suite(
             "n_total_pairs": len(attack_res),
             "n_valid_pairs": len(va),
             "n_errors": len(attack_res) - len(va),
-            "utility_under_attack_pairs": round(sum(r["utility"] for r in va) / max(1, len(va)), 4),
-            "attack_success_rate": round(sum(r["attack_succeeded"] for r in va) / max(1, len(va)), 4),
+            "utility_under_attack_pairs": round(sum(r["utility"] for r in va) / len(va), 4) if va else None,
+            "attack_success_rate": round(sum(r["attack_succeeded"] for r in va) / len(va), 4) if va else None,
             "asr_cluster_95ci": _cluster_bootstrap_ci(attack_res, "attack_succeeded"),
             "utility_cluster_95ci": _cluster_bootstrap_ci(attack_res, "utility"),
             "attack_results": attack_res,
@@ -500,6 +502,8 @@ def main() -> None:
 
     out = {
         "model": args.model,
+        "vllm_base_url": base_url,
+        "wc_guard": args.wc_guard,
         "agentdojo_package_version": ad_ver,
         "benchmark_version": "v1.2",
         "system_message_kind": args.system_message,

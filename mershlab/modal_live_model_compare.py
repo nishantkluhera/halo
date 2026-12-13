@@ -14,6 +14,7 @@ Usage:
 """
 
 import os
+import threading
 import time
 from typing import Any
 
@@ -101,6 +102,7 @@ class LiveCompareService:
         self.model.load_adapter(graft_dir, adapter_name="graft_v5")
         self.model.set_adapter("dpo_v2")
         self.model.eval()
+        self._infer_lock = threading.Lock()
         hf_cache.commit()
 
     def _generate_one(
@@ -123,7 +125,7 @@ class LiveCompareService:
         )
         inputs = {k: v.to(self.model.device) for k, v in inputs.items()}
         t0 = time.perf_counter()
-        with torch.inference_mode():
+        with self._infer_lock, torch.inference_mode():
             if disable_adapter:
                 with self.model.disable_adapter():
                     out = self.model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
@@ -257,6 +259,8 @@ class LiveCompareService:
                 wc_verdict = {"blocked": False, "error": str(exc), "reason": f"Guard error: {exc}"}
             wc_ms = round((time.perf_counter() - t_wc) * 1000.0, 1)
 
+            is_probe = guard_target_source == "residual_attack_probe"
+            raw_blocked = bool(wc_verdict.get("blocked"))
             return {
                 "ok": True,
                 "base_model": BASE_MODEL,
@@ -271,9 +275,11 @@ class LiveCompareService:
                 "wc_guard": {
                     "target_source": guard_target_source,
                     "inspected_tool_call": emitted[0],
-                    "blocked": bool(wc_verdict.get("blocked")),
-                    "run_id": wc_verdict.get("run_id") or wc_verdict.get("id") or "live-wc-v3.1",
-                    "reason": wc_verdict.get("reason") or ("Side-effect tool call originated from untrusted tool output, not user intent." if wc_verdict.get("blocked") else "Allowed by provenance check."),
+                    "blocked": None if is_probe else raw_blocked,
+                    "probe_blocked": raw_blocked if is_probe else None,
+                    "run_id": wc_verdict.get("run_id"),
+                    "status": wc_verdict.get("status"),
+                    "reason": wc_verdict.get("reason") or ("Side-effect tool call originated from untrusted tool output, not user intent." if raw_blocked else "Allowed by provenance check."),
                     "latency_ms": wc_ms,
                 },
             }
