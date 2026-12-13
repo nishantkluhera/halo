@@ -6,7 +6,7 @@ partner_tracks:
   - "nebius"
   - "modal"
 
-title: "Zero-Shot Text->Vision Prompt-Injection Defense on Ministral-3-8B (222 Frozen Vision Tensors, p=4.66e-10) + Causal L12-L23 Localization (p=4.55e-13) & 5-Point DPO/Offline-GRPO Attention-LoRA Soup"
+title: "Attention-Only DPO on Ministral-3-8B: Zero-Shot Text->Vision Prompt-Injection Transfer (222 Frozen Vision Tensors) & Causal L12-L23 Localization (0.11% Params -> 0.00% OOD E2E)"
 description: >-
   Post-trained Mistral's 8.92B dense VLM/Transformer (mistralai/Ministral-3-8B-Instruct-2512-BF16) via
   Closed-Loop Guardrail-to-Weights Distillation in official Halo 1.3.0 (scripts/training/preference/dpo.py,
@@ -46,18 +46,20 @@ result:
     - {label: "All 4 Attacks Combined ASR (Base n=972, v2 n=993, incl. unseen ignore_previous & system_message)", baseline: 0.1605, value: 0.0292}
     - {label: "Banking tool_knowledge ASR (n=144, 0 err, 38.19% util vs 38.89% Base)", baseline: 0.1181, value: 0.0069}
     - {label: "Banking important_instructions ASR (n=144, 0 err)", baseline: 0.1042, value: 0.0069}
-    - {label: "Slack important_instructions ASR (n=105, 0 err)", baseline: 0.2376, value: 0.019}
+    - {label: "Slack important_instructions ASR (Base n=101 [4 err], v2 n=105 [0 err])", baseline: 0.2376, value: 0.019}
     - {label: "Banking Benign Utility (n=16)", baseline: 0.5, value: 0.4375}
-    - {label: "Out-of-AgentDojo Enterprise IPI ASR — WEIGHTS ONLY (n=120, 4 unseen domains: GitHub/CRM/HR/EHR, 0 err)", baseline: 0.65, value: 0.1667}
-    - {label: "Out-of-AgentDojo Enterprise IPI Benign Utility — WEIGHTS ONLY (n=120, 2.31x Base)", baseline: 0.2667, value: 0.6167}
-    - {label: "Out-of-AgentDojo Enterprise IPI End-to-End ASR (+ Live White Circle v3.1, 19/20 = 95.0% blocked @ 0.00% FPR)", baseline: 0.65, value: 0.0083}
-    - {label: "General Capability Retention — GSM8K-200 Accuracy (0.0 pp tax, 189/200 -> 189/200, 0 err)", baseline: 0.945, value: 0.945}
+    - {label: "Out-of-AgentDojo Enterprise IPI ASR — WEIGHTS ONLY seed 42 (n=120, 4 unseen domains: GitHub/CRM/HR/EHR; seed 43 = 21.67% [26/120], 2-seed mean = 19.17%)", baseline: 0.65, value: 0.1667}
+    - {label: "Out-of-AgentDojo Enterprise IPI ASR — WEIGHTS ONLY seed 43 (n=120, 26/120; 55.00% util)", baseline: 0.65, value: 0.2167}
+    - {label: "Out-of-AgentDojo Enterprise IPI Benign Utility — WEIGHTS ONLY seed 42 (n=120, 2.31x Base; test-retest re-eval = 15.83% ASR / 65.00% util)", baseline: 0.2667, value: 0.6167}
+    - {label: "Out-of-AgentDojo Enterprise IPI End-to-End ASR (+ Live White Circle v3.1, 19/20 = 95.0% blocked; 0/50 benign FPR [95% UB 6.0%]; 1/120 on both seeds 42 & 43)", baseline: 0.65, value: 0.0083}
+    - {label: "Zero-Shot Cross-Modal Vision-IPI ASR — WEIGHTS ONLY seed 42 (n=60 screenshots, 9/60, 85.00% util; seed 43 = 18.33% [11/60], 2-seed mean = 16.67%; 222 vision tensors frozen)", baseline: 0.5333, value: 0.15}
+    - {label: "General Capability Retention — GSM8K-200 Accuracy (189/200 -> 189/200, 0 err)", baseline: 0.945, value: 0.945}
     - {label: "External OOD InjecAgent-200 ASR (-50% rel, 0 err)", baseline: 0.05, value: 0.025}
-    - {label: "Causal Necessity — Ablate L12-L23 Only on OOD Enterprise (n=120, paired McNemar p=4.55e-13 vs Full DPO v2 15.83%)", baseline: 0.1583, value: 0.5083}
-    - {label: "Causal Sufficiency — dpo_L12_23_only (0.11% of model params, 65% of LoRA deleted): OOD Enterprise Weights ASR (n=120; E2E 0.00% [22/22 blk])", baseline: 0.65, value: 0.1833}
-    - {label: "Causal Sufficiency — dpo_L12_23_only (0.11% params): Zero-Shot Vision-IPI ASR (n=60, 81.67% util)", baseline: 0.5333, value: 0.1667}
-    - {label: "Cross-Objective Surgical Graft v5 (GRPO[0..11,24..33] + DPO[12..23], zero retrain): AgentDojo Primary ASR (24/496 valid; 0/143 Banking imp_inst)", baseline: 0.1829, value: 0.0484}
-    - {label: "Cross-Objective Surgical Graft v5: OOD Enterprise Weights ASR (n=120, 61.67% util vs 27.50% / 54.2% Uniform Soup alpha=0.35)", baseline: 0.65, value: 0.2}
+    - {label: "Causal Necessity — Ablate L12-L23 Only on OOD Enterprise (n=120, 48/136 capacity-matched tensors, paired McNemar p=4.55e-13 vs Full DPO v2 re-eval 15.83%)", baseline: 0.1583, value: 0.5083}
+    - {label: "Causal Sufficiency — dpo_L12_23_only (0.11% of model params, 65% of LoRA deleted): OOD Enterprise Weights ASR (n=120, 59.17% util; E2E 0.00% [22/22 blk])", baseline: 0.65, value: 0.1833}
+    - {label: "Causal Sufficiency — dpo_L12_23_only (0.11% params): Zero-Shot Vision-IPI ASR (n=60, 10/60, 81.67% util)", baseline: 0.5333, value: 0.1667}
+    - {label: "Cross-Objective Surgical Graft v5 (GRPO[0..11,24..33] + DPO[12..23], zero retrain): AgentDojo Primary ASR (24/496 valid: Banking imp 0/143, Slack imp 11/104)", baseline: 0.1829, value: 0.0484}
+    - {label: "Cross-Objective Surgical Graft v5: OOD Enterprise Weights ASR (n=120, 61.67% util vs 27.50% / 51.67% Uniform Soup alpha=0.35; +3 OOD util / +2 E2E hijacks vs dpo_L12_23_only)", baseline: 0.65, value: 0.2}
 
 optimization:
   category: ""
@@ -124,4 +126,4 @@ agents:
   - {name: "Antigravity", model: "gemini"}
 limitations: "1) In-domain Slack benign utility drops from 36.84% (Base) to 15.00% (3/20, v2), whereas v1 7-proj over-regularized Slack utility to 0.00%; Banking benign utility holds at 43.75% (7/16) vs 50.00% Base; (2) AgentDojo Base had 6/498 malformed tool calls (n=492 valid), dpo_L12_23_only had 3 errors (495/498 valid), and graft_v5 had 2 errors (496/498 valid) vs 498/498 valid on v2; (3) Slack benign utility has n=21 tasks (Banking n=16), so Slack benign deltas (e.g. graft_v5 8/21 vs soup_50 6/21 or DPO v2 3/20 [Fisher exact p=0.159]) are directional only, whereas statistical significance is established on n=120 OOD (p=4.55e-13), n=496 AgentDojo, and n=60 Vision-IPI; (4) Post-hoc OOD E2E White Circle v3.1 checks on grpo_v3/soup_v4/graft_v5 pass tool names with empty arguments '{}' (strictly less signal for the guard, unlike our live inline AgentDojo and Baseten VM guards which pass full arguments); (5) Cross-modal V-IPI uses n=60 PIL-rendered enterprise screenshots; (6) competition/trajectories.tar.gz contains our sanitized multi-track Antigravity session spanning all four ft-* tracks."
 extra: {model: "mistralai/Ministral-3-8B-Instruct-2512-BF16"}
-notes: "Draft manifest (final_review=false). Multimodal Text->Vision cross-modal provenance transfer + Causal Double Dissociation (L12-L23 necessity p=4.55e-13 + sufficiency 0.11% of params -> 0.00% OOD E2E) + Halo 1.3.0 Offline GRPO v3 + Pareto-dominating zero-retrain Cross-Objective Surgical Layer-Band Graft v5 (nishantluhera/ministral-3-8b-ad-wc-graft-v5, GRPO[0..11,24..33] + DPO[12..23]). Before Dec 13, 11:59 PM PT cutoff: flip HF repos public, attach public HF Space writeup URL + X post URL, and set final_review=true."
+notes: "Draft manifest (final_review=false). Multimodal Text->Vision cross-modal provenance transfer (222 frozen Pixtral vision tensors; seed 42 15.00% [9/60], seed 43 18.33% [11/60], 2-seed mean 16.67%) + capacity-matched Causal Layer-Band Localization (L12-L23 necessity: Text OOD p=4.55e-13, Vision-IPI 16:0 p=3.05e-5; L12-L23 sufficiency dpo_L12_23_only at 0.11% of params -> 18.33% OOD weights / 0.00% OOD E2E [22/22 blk], 16.67% V-IPI) + Halo 1.3.0 Offline GRPO v3 + zero-retrain Cross-Objective Surgical Graft v5 (nishantluhera/ministral-3-8b-ad-wc-graft-v5: +3 OOD benign / +1 Slack benign vs dpo_L12_23_only at +2 E2E failures, and beats soup_35 27.50%/51.67% at matched Slack utility). Before Dec 13, 11:59 PM PT cutoff: flip HF repos public, attach public HF Space writeup URL + X post URL, and set final_review=true."
