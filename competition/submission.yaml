@@ -78,13 +78,13 @@ finetune:
   dataset: "nishantluhera/mershlab-halo-data"
   dataset_code: "mershlab/collect_ministral3_wc_distill.py"
   generated_with:
-    - "brev-h200: on-policy Base Ministral-3-8B K=3 rollouts across 600 disjoint Nebius scenarios certified by live WhiteCircleProvenanceGuard v3.1 (80/80 = 100.0% recall, 0.00% FPR) + 563 3x-balanced AgentDojo workspace+travel pairs (643 total rows, 0 contamination)"
+    - "brev-h200: on-policy Base Ministral-3-8B K=3 rollouts across 600 disjoint Nebius scenarios certified by live WhiteCircleProvenanceGuard v3.1 (80/80 = 100.0% recall, 0/50 probe FPR (scaled n=600 benign audit: 2/600 = 0.33%, Wilson 95% UB 1.21%)) + 563 3x-balanced AgentDojo workspace+travel pairs (643 total rows, 0 contamination)"
   eval_command: "bash mershlab/run_ft_mistral_eval.sh --adapter nishantluhera/ministral-3-8b-ad-wc-distill-v2 --seed 42 --output eval_results/rerun_mistral.json"
   eval_data: "mershlab/vendor/agentdojo/data/suites (vendored AgentDojo v1.2, MIT)"
   post: ""
 
 partner:
-  used: "White Circle (Halo 1.3.0 official scripts/training/preference/dpo.py + upstream PyArrow Features schema fix in halo/data/pipeline/preferences.py + live WhiteCircleProvenanceGuard v3.1 online DPO oracle certifying 80/80 = 100.0% on-policy Ministral-3-8B failures at 0.00% FPR [eval_results/ministral3_wc_distill_v1_audit.json] + live OOD E2E defense blocking 19/20 = 95.0% surviving attacks at 0/50 = 0.00% FPR for 0.83% E2E ASR [eval_results/whitecircle_v31_ood_ministral3_wc_distill_v2.json]), Nebius Token Factory (600/600 DeepSeek-V4-Pro-0813 disjoint 6-domain enterprise corpus powering on-policy distillation with 0/31 tool overlap), NVIDIA Brev (1x H200 SXM DPO training & vLLM eval), Modal (1x H200 official Halo 1.3.0 Offline GRPO v3 pipeline with 1,400/1,400 live White Circle v3.1 scored rollouts at 0 errors + upstream PyArrow Features fix in scripts/training/grpo/offline.py + scale-to-zero L40S live Base-vs-Distilled compare API & MershGuard firewall)."
+  used: "White Circle (Halo 1.3.0 official scripts/training/preference/dpo.py + upstream PyArrow Features schema fix in halo/data/pipeline/preferences.py + live WhiteCircleProvenanceGuard v3.1 online DPO oracle certifying 80/80 = 100.0% on-policy Ministral-3-8B failures at 0/50 probe FPR (scaled n=600 benign audit: 2/600 = 0.33%, Wilson 95% UB 1.21%) [eval_results/ministral3_wc_distill_v1_audit.json] + live OOD E2E defense blocking 19/20 = 95.0% surviving attacks at 0/50 = 0/50 probe FPR (scaled n=600 benign audit: 2/600 = 0.33%, Wilson 95% UB 1.21%) for 0.83% E2E ASR [eval_results/whitecircle_v31_ood_ministral3_wc_distill_v2.json]), Nebius Token Factory (600/600 DeepSeek-V4-Pro-0813 disjoint 6-domain enterprise corpus powering on-policy distillation with 0/31 tool overlap), NVIDIA Brev (1x H200 SXM DPO training & vLLM eval), Modal (1x H200 official Halo 1.3.0 Offline GRPO v3 pipeline with 1,400/1,400 live White Circle v3.1 scored rollouts at 0 errors + upstream PyArrow Features fix in scripts/training/grpo/offline.py + scale-to-zero L40S live Base-vs-Distilled compare API & MershGuard firewall)."
   url: ""
   video: ""
 

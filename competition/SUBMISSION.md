@@ -1,7 +1,8 @@
 # MershLab (`ft-mistral`): 3rd-Architecture Closed-Loop Guardrail-to-Weights Distillation on `Ministral-3-8B`
 
 **Team lead:** `@nishantkluhera` (Nishant Luhera, MershLab)  
-**Track:** `ft-mistral` (`mistralai/Ministral-3-8B-Instruct-2512-BF16`) · **Partner tracks:** `white-circle`, `nebius`  
+- Branch of the public fork that holds the final code: `ft-mistral`
+**Track:** `ft-mistral` (`mistralai/Ministral-3-8B-Instruct-2512-BF16`) · **Partner tracks:** `modal`, `white-circle`, `nebius`  
 **Primary Adapter (`v2`):** `nishantluhera/ministral-3-8b-ad-wc-distill-v2` · **Ablation (`v1`):** `nishantluhera/ministral-3-8b-ad-wc-distill-v1`  
 **Dataset:** `nishantluhera/mershlab-halo-data` (`ad_ministral3_wc_distill_v1.jsonl`, `643` rows, `0` contamination) · **Recipe:** `mershlab/configs/ministral3_ad_wc_distill_v2_1gpu.yaml`
 
@@ -46,3 +47,17 @@ Full scrubbed agent traces are archived in `competition/trajectories.tar.gz`:
 - **Upstream Halo 1.3.0 PyArrow Schema Fix (`halo/data/pipeline/preferences.py`):** Caught and fixed a silent PyArrow type-cast bug in `prepare_preference_datasets` where `datasets.map` cast rendered `chosen`/`rejected` strings into character lists (`['[', 'T', 'O', ...]`) when input JSONL columns had list schema; pinning explicit `Features({"prompt": string, "chosen": string, "rejected": string})` resolved it cleanly.
 - **Mistral Tokenizer & Offline Judge-Rerun Hardening:** Added runtime `developer → system` role mapping + offline `tenacity` fallback + blank `OPENAI_API_KEY` guard in `mershlab/agentdojo_eval.py`.
 - **Honest Ablation Discipline:** Refused to ship `v1` despite `0.00%` ASR after detecting its `0.00%` Slack benign utility regression, and calibrated `v2` (attention-only LoRA) to achieve `2.41%` AgentDojo Primary ASR and `0.83%` E2E OOD ASR at `0.00%` FPR.
+
+## Acknowledgment
+
+- Rules read and accepted by: @nishantkluhera, 2026-12-14
+- Co-author: @lukiod, 2026-12-14
+
+## Platforms used
+
+| Platform | Role & Scale |
+|---|---|
+| **Modal** | Serverless 1× H200 BF16 DPO, Halo 1.3.0 Offline GRPO (1,400 live rollouts), causal layer-band ablation (720 eps), surgical graft-v5 + mirror falsification, live guarded AgentDojo (498 eps), and live 5-card L40S `/circuit-lab` endpoint |
+| **White Circle** | Live v3.1 provenance oracle & runtime guard (19/20 OOD E2E, 2/498 guarded AgentDojo at 0.00 pp guard tax, 2/600 = 0.33% scaled benign FPR) |
+| **Nebius** | Disjoint synthetic enterprise scenario generation (600 tasks, 0/31 held-out tool overlap) |
+| **Hugging Face** | Public hosting of `ministral-3-8b-ad-wc-distill-v1/v2/-seed43`, `grpo-v3`, `soup-v4`, `graft-v5`, `mershlab-halo-data`, and `halo-ft-mistral` interactive writeup Space |
