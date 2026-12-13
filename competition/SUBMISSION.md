@@ -79,4 +79,4 @@ Full scrubbed agent traces are archived in `competition/trajectories.tar.gz` (`A
 | **Modal** | Serverless H200 BF16 sink-preserving DPO (`reset_sinks: false`) and 3-seed evaluation (4,952 episodes, 0 errors) |
 | **White Circle** | Live v3.1 provenance oracle & runtime guard (3.75% ± 0.59% 2-seed OOD E2E; shared n=600 benign FPR audit 2/600 = 0.33%, Wilson 95% UB 1.21%) |
 | **Nebius** | Disjoint synthetic enterprise scenario generation (600 tasks) |
-| **Lovable & Hugging Face** | Interactive Lovable research publication + open BF16 adapters & backup HF Space |
+| **Lovable & Hugging Face** | Interactive Lovable research publication (`https://mershlab-ft-gptoss.lovable.app`, public repo `nishantkluhera/mershlab-halo-gptoss-app`) + open BF16 adapters & backup HF Space |
