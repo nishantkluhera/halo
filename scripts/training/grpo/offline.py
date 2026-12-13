@@ -45,12 +45,12 @@ def render_offline_grpo_row(row, tokenizer, tools_field: str | None, reasoning_e
     template_kwargs = chat_template_kwargs(
         row, interleaved_thinking=False, tools_field=tools_field, reasoning_effort_field=reasoning_effort_field
     )
-    row["prompt"], row["completions"] = render_prompt_completions(
+    prompt_text, comp_texts = render_prompt_completions(
         partial(render_chat_template, tokenizer, **template_kwargs),
         row["prompt"],
         [("completions", completion) for completion in row["completions"]],
     )
-    return row
+    return {"prompt": prompt_text, "completions": comp_texts, "rewards": [float(r) for r in row["rewards"]]}
 
 
 def _load_kl_reference(
@@ -151,10 +151,20 @@ def main():
 
     map_kwargs = {"num_proc": resolve_map_num_proc(offline_grpo_config.dataset_num_proc)}
 
+    from datasets import Features, Sequence, Value
+
     ds_processed = coordinated_map(
         ds,
         partial(render_offline_grpo_row, tokenizer=tokenizer, **template_column_kwargs(args)),
         desc="Applying chat templates",
+        remove_columns=ds["train"].column_names,
+        features=Features(
+            {
+                "prompt": Value("string"),
+                "completions": Sequence(Value("string")),
+                "rewards": Sequence(Value("float64")),
+            }
+        ),
         **map_kwargs,
     )
 

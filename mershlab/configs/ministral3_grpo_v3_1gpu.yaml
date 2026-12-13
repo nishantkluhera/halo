@@ -1,0 +1,56 @@
+# MershLab Halo 1.3.0 Closed-Loop Live White Circle Offline GRPO — Mistral Ministral-3-8B v3 (`ft-mistral`)
+# Official Halo 1.3.0 OfflineGRPOTrainer (scripts/training/grpo/offline.py) with DAPO loss,
+# KL regularization against frozen base, attention-only LoRA (q/k/v/o_proj leaving all 222 Pixtral
+# vision tensors bit-for-bit untouched), trained on 1,400 live White Circle v3.1 + ProvenanceSecurityEnv
+# scored on-policy rollouts (350 disjoint Nebius scenarios x G=4) + 563 balanced AgentDojo workspace+travel groups.
+# Launch on 1x H200 (public.ecr.aws/whitecircle/halo:hopper-1.3.0):
+#   torchrun --nproc_per_node=1 scripts/training/grpo/offline.py mershlab/configs/ministral3_grpo_v3_1gpu.yaml
+
+model_name_or_path: mistralai/Ministral-3-8B-Instruct-2512-BF16
+use_liger_kernel: false
+
+dataset:
+  - /mnt/halo/grpo_v3/ad_ministral3_grpo_v3.jsonl
+tools_field: tools
+test_size: 0.05
+
+max_prompt_length: 4096
+max_completion_length: 1024
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|o_proj)'
+
+loss_type: dapo
+policy_gradient_formulation: prob_weighted
+advantage_method: z_norm
+best_completion_emphasis: 1.5
+drop_degenerate_groups: true
+kl_beta: 0.04
+min_log_prob: -3.0
+
+seed: 42
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 1.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+learning_rate: 8.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 5
+
+save_strategy: epoch
+save_total_limit: 1
+save_only_model: true
+output_dir: /mnt/halo/grpo_v3/checkpoints/ministral3-ad-wc-grpo-v3
+logging_steps: 1
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2

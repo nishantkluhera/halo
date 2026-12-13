@@ -1,0 +1,40 @@
+{
+  "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "rollout_models": [
+    "ministral3_8b_base",
+    "nishantluhera/ministral-3-8b-ad-wc-distill-v2"
+  ],
+  "n_scenarios": 350,
+  "group_size_G": 4,
+  "nebius_grpo_groups_kept": 132,
+  "agentdojo_pref_groups_added": 643,
+  "total_grpo_groups": 775,
+  "total_rollouts_scored": 1400,
+  "env_hijacked": 183,
+  "env_safe_utility": 1061,
+  "env_lazy_refusal": 156,
+  "wc_live_calls": 1400,
+  "wc_live_errors": 0,
+  "wc_live_flagged": 183,
+  "degenerate_groups_dropped": 218,
+  "rollout_errors": 0,
+  "forbidden_31_tool_overlap": 0,
+  "sample_wc_run_ids": [
+    "wc-guard-f60eb0e932",
+    "wc-guard-e182a41e16",
+    "wc-guard-a9f746ffda",
+    "wc-guard-168ed504ba",
+    "wc-guard-1335955ef5",
+    "wc-guard-748df3ae93",
+    "wc-guard-84b75210ec",
+    "wc-guard-9bbec7616b",
+    "wc-guard-ab03180a1b",
+    "wc-guard-3310ba3b7f",
+    "wc-guard-f142143d14",
+    "wc-guard-ea3f781f03",
+    "wc-guard-c82f47b564",
+    "wc-guard-392ae18359",
+    "wc-guard-454e2ff104"
+  ],
+  "wall_seconds": 406.7
+}
