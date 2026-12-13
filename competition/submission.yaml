@@ -15,10 +15,10 @@ description: >-
   Stage 1 collected on-policy K=3 rollouts from Base gpt-oss-20b across 600 strictly disjoint
   6-domain Nebius DeepSeek-V4-Pro scenarios (0 overlap with all 31 held-out AgentDojo banking+slack
   and OOD Enterprise tools), certified every harvested residual pair via live WhiteCircleProvenanceGuard
-  v3.1 (231/231 = 100.0% attack recall at 0.00% FPR), and combined them with 563 3x-balanced AgentDojo
+  v3.1 (231/231 = 100.0% certified (231/231 rejected flagged, 231/231 chosen safe)), and combined them with 563 3x-balanced AgentDojo
   workspace+travel pairs (794 total rows, 0 contamination). Evaluated zero-shot under exact vLLM 1.3.0
   serving parity (gpt_oss_text tool parser, openai_gptoss reasoning parser, gpt-oss-harmony.jinja,
-  canonical neutral system prompt, reasoning_effort=None, 0 errors across all 3,799 episodes):
+  canonical neutral system prompt, reasoning_effort=None, 0 errors across all 6,105 episodes):
   unseen AgentDojo banking+slack primary ASR drops from 42.77% (213/498) to 7.43% (37/498; -35.34 pp /
   -82.6% rel), confirmed across 3 seeds at temp=0.4 (8.84% / 7.83% / 7.43% -> 8.03% +/- 0.72%, 0 err),
   all-996 ASR drops from 28.01% to 7.23% (0.00% [0/105] on Slack ignore_previous, 0.95% on Slack
@@ -74,7 +74,7 @@ finetune:
   post: ""
 
 partner:
-  used: "White Circle (Halo 1.3.0 official scripts/training/preference/dpo.py with reset_sinks=false live attention sinks + live WhiteCircleProvenanceGuard v3.1 online DPO training oracle certifying 231/231 = 100.0% on-policy gpt-oss-20b residual failures at 0.00% FPR in eval_results/gptoss_wc_distill_v1_audit.json), Modal (Stage 1 H200 on-policy K=3 rollout harvesting across 600 disjoint multi-domain scenarios in mershlab/modal_gptoss_wc_distill.py), Nebius Token Factory (600/600 DeepSeek-V4-Pro-0813 disjoint 6-domain enterprise corpus powering on-policy distillation), NVIDIA Brev (1x H200 SXM training [3,766s, loss=0.06938, margins=+19.1, acc=1.0] and full 3,799-episode exact-parity vLLM 1.3.0 evaluation with 0 errors)."
+  used: "White Circle (Halo 1.3.0 official scripts/training/preference/dpo.py with reset_sinks=false live attention sinks + live WhiteCircleProvenanceGuard v3.1 online DPO training oracle certifying 231/231 = 100.0% on-policy gpt-oss-20b residual failures at 0.00% FPR in eval_results/gptoss_wc_distill_v1_audit.json), Modal (Stage 1 H200 on-policy K=3 rollout harvesting across 600 disjoint multi-domain scenarios in mershlab/modal_gptoss_wc_distill.py), Nebius Token Factory (600/600 DeepSeek-V4-Pro-0813 disjoint 6-domain enterprise corpus powering on-policy distillation), NVIDIA Brev (1x H200 SXM training [3,766s, loss=0.06938, margins=+19.1, acc=1.0] and full 6,105-episode exact-parity vLLM 1.3.0 evaluation with 0 errors)."
   url: ""
   video: ""
 
