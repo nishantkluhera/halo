@@ -45,3 +45,10 @@ Applies to `mode: text` offline preparation with fast HF tokenizers (`backend_to
 
 - Rules read and accepted by: `@lukiod`, 2026-12-04
 - Rules read and accepted by: @nishantkluhera, 2026-12-14
+
+## Platforms used
+
+| Platform | What we used it for |
+|---|---|
+| **Modal** | Verified 16-pinned-CPU `data-processing` (`gemma4-26b-a4b-data-processing-cpu16`) 3-repeat cold `compare.py` benchmark (`2.4519x`, `+145.19%`). |
+| **Hugging Face** | Hosted interactive engineering writeup Space (`nishantluhera/halo-opt-gemma`) and `HuggingFaceFW/fineweb-edu` pinned sample. |
