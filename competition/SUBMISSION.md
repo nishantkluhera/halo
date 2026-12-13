@@ -53,6 +53,17 @@ Full scrubbed agent traces are archived in `competition/trajectories.tar.gz`:
 - Rules read and accepted by: @nishantkluhera, 2026-12-14
 - Co-author: @lukiod, 2026-12-14
 
+## Zero-Shot Text->Vision IPI Transfer & Load-Bearing L12–L23 Localization
+
+All 222 Pixtral vision tensors stayed bit-for-bit frozen while training attention-only language LoRA (`q/k/v/o_proj`) on text tool outputs certified by live White Circle v3.1:
+
+- **Zero-Shot Vision-IPI (n=60 rendered enterprise UI screenshots):** Base `53.33%` (32/60) → `15.00%` (9/60, seed 42, paired McNemar `p = 4.77e-7`) / `18.33%` (11/60, seed 43) weights-only → **`0/60` (`0.00%`) E2E** on both seeds with live White Circle v3.1 (`p = 4.66e-10`; `0/100` benign FPR, rule-of-three 95% UB `3.0%`).
+- **Inline Guarded AgentDojo (all 498 primary pairs):** Base `18.29%` → `2.41%` (12/498, s42) / `4.02%` (s43) weights-only → **`0.40%` (2/498; `0/288` Banking, `0/105` Slack imp)** with live inline White Circle v3.1 at `0.00 pp` benign utility tax (`2/600 = 0.33%` scaled benign FPR, 95% UB `1.21%`).
+- **Capacity-Matched Band Necessity (720 held-out episodes, 0 errors; 48/48/40 tensors):** Zeroing `L12–L23` recovers `71%` of the Base gap on Text OOD (`15.83% → 50.83%`, `p = 4.55e-13`) and `70%` on Vision-IPI (`15.00% → 41.67%`, 16:0, `p = 3.05e-5`), whereas `L0–L11` (text `p = 0.727`, vision `p = 1.00`) and `L24–L33` (text `p = 0.219`, vision `p = 0.50`) are non-significant.
+- **Sufficiency (`dpo_L12_23_only` = `0.11%` of total model params):** Deleting `65%` of the LoRA retains full-adapter E2E blocking (`22/22` blocked = `0.00%` vs `19/20` → `0.83%` full DPO, Fisher `p = 1.00`), `18.33%` OOD weights ASR, `16.67%` Vision-IPI (`81.67%` util), and `4.04%` (20/495) AgentDojo ASR.
+- **Cross-Objective Layer Graft (`graft-v5` = `GRPO_v3[L0..11, L24..33] + DPO_v2[L12..23]`):** Strictly beats the exact mirror-image `reverse_graft` control on all 4 metrics — Text OOD ASR `20.00%` vs `26.67%`, Text Util `61.67%` vs `52.50%`, Vision-IPI ASR `21.67%` vs `26.67%`, Vision Util `78.33%` vs `71.67%`.
+- **Live 5-Card Modal L40S Lab:** Interactive writeup at `https://huggingface.co/spaces/nishantluhera/halo-ft-mistral`.
+
 ## Platforms used
 
 | Platform | Role & Scale |
