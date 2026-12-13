@@ -49,3 +49,10 @@ Runs on unmodified `base_commit` and on this branch inside `public.ecr.aws/white
 - Rules read and accepted by: @nishantkluhera, 2026-12-14
 - Co-author: @lukiod, 2026-12-14
 - `@lukiod`, 2026-12-04 — confirmed competition acceptance, Terms, README, cutoff, `halo-competition` GitHub App installation, public fork + writeup requirements, and team rules.
+
+## Platforms used
+
+| Platform | What we used it for |
+|---|---|
+| **Modal** | Verified 8×H100 `async-rl` (`nemotron-3.5-lightning-offline-grpo-ep8`) 3-repeat `compare.py` benchmark (`1.4394x`, `+43.94%`) + 1×H200 full-stack `ft-nemotron` DPO speedup check (`-30.6%` step time). |
+| **Hugging Face** | Hosted interactive engineering writeup Space (`nishantluhera/halo-opt-nemotron`) and base model weights (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`). |
