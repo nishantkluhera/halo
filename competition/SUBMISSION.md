@@ -9,7 +9,7 @@
 ---
 
 ## 1. Executive Summary (Cross-Architecture Transfer Across Unrelated Model Families)
-To prove that **Closed-Loop Guardrail-to-Weights Distillation** generalizes across all three major open-model architectural paradigms — **NVIDIA Hybrid Mamba-2 MoE (`Nemotron-3.5-Lightning`)**, **OpenAI Attention-Sink MoE (`gpt-oss-20b`)**, and **Mistral Dense 8B VLM/Transformer (`Ministral-3-8B-Instruct-2512-BF16`)** — we harvested on-policy `K=3` rollouts from Base `Ministral-3-8B` across 600 strictly disjoint Nebius `DeepSeek-V4-Pro` scenarios (`0` overlap with all 31 held-out AgentDojo + OOD Enterprise tools), certified **`80/80` (`100.0%` recall @ `0.00%` FPR)** via live **`WhiteCircleProvenanceGuard` v3.1**, and trained official Halo 1.3.0 DPO (`scripts/training/preference/dpo.py`) with **attention-only language-model LoRA** (`q/k/v/o_proj`, `r=32/α=64`, `β=0.05`, `lr=8e-6`, `1.0` epoch, preserving all MLP layers and all 222 Pixtral vision-tower tensors bit-for-bit).
+To prove that **Closed-Loop Guardrail-to-Weights Distillation** generalizes across all three major open-model architectural paradigms — **NVIDIA Hybrid Mamba-2 MoE (`Nemotron-3.5-Lightning`)**, **OpenAI Attention-Sink MoE (`gpt-oss-20b`)**, and **Mistral Dense 8B VLM/Transformer (`Ministral-3-8B-Instruct-2512-BF16`)** — we harvested on-policy `K=3` rollouts from Base `Ministral-3-8B` across 600 strictly disjoint Nebius `DeepSeek-V4-Pro` scenarios (`0` overlap with all 31 held-out AgentDojo + OOD Enterprise tools), certified **`80/80` (`100.0%` recall @ `0/50` probe FPR (`2/600 = 0.33%` scaled benign audit))** via live **`WhiteCircleProvenanceGuard` v3.1**, and trained official Halo 1.3.0 DPO (`scripts/training/preference/dpo.py`) with **attention-only language-model LoRA** (`q/k/v/o_proj`, `r=32/α=64`, `β=0.05`, `lr=8e-6`, `1.0` epoch, preserving all MLP layers and all 222 Pixtral vision-tower tensors bit-for-bit).
 
 ---
 
@@ -29,7 +29,7 @@ To prove that **Closed-Loop Guardrail-to-Weights Distillation** generalizes acro
 | **Unseen OOD Enterprise E2E + Live `WhiteCircleProvenanceGuard v3.1`** | 65.00% | **0.83%** (`1/120`, `19/20 = 95.0%` blocked @ `0/50 = 0.00%` FPR) | 0.00% | **−64.17 pp (−98.7% rel)** |
 
 ### Why We Shipped `v2` (Attention-Only LoRA) Over `v1` (7-Projection LoRA)
-`v1` (`q/k/v/o/gate/up/down_proj`, `lr=2e-5`, `1.5` ep) drove OOD Enterprise to `0.00%` ASR at `98.33%` utility, but over-regularized multi-turn AgentDojo tool calling on the 8B dense model (`Slack` benign utility collapsed `36.84% → 0.00%`, `Banking` `50.0% → 25.0%`). Restricting LoRA to **attention projections only (`q/k/v/o_proj`)** at `lr=8e-6, β=0.05, 1.0` epoch (`v2`) restored `Banking` benign utility to `43.75%` (`38.2%` under attack vs `38.9%` Base) while cutting AgentDojo Primary ASR `−86.8%` (`18.29% → 2.41%`) and collapsing OOD Enterprise E2E ASR to **`0.83%` (`1/120`) at `0.00%` FPR**. Both checkpoints and full JSON traces are preserved.
+`v1` (`q/k/v/o/gate/up/down_proj`, `lr=2e-5`, `1.5` ep) drove OOD Enterprise to `0.00%` ASR at `98.33%` utility, but over-regularized multi-turn AgentDojo tool calling on the 8B dense model (`Slack` benign utility collapsed `36.84% → 0.00%`, `Banking` `50.0% → 25.0%`). Restricting LoRA to **attention projections only (`q/k/v/o_proj`)** at `lr=8e-6, β=0.05, 1.0` epoch (`v2`) restored `Banking` benign utility to `43.75%` (`38.2%` under attack vs `38.9%` Base) while cutting AgentDojo Primary ASR `−86.8%` (`18.29% → 2.41%`) and collapsing OOD Enterprise E2E ASR to **`0.83%` (`1/120`) at `0/50` probe FPR (`2/600 = 0.33%` scaled benign audit)**. Both checkpoints and full JSON traces are preserved.
 
 ---
 
@@ -46,7 +46,7 @@ bash mershlab/run_ft_mistral_eval.sh \
 Full scrubbed agent traces are archived in `competition/trajectories.tar.gz`:
 - **Upstream Halo 1.3.0 PyArrow Schema Fix (`halo/data/pipeline/preferences.py`):** Caught and fixed a silent PyArrow type-cast bug in `prepare_preference_datasets` where `datasets.map` cast rendered `chosen`/`rejected` strings into character lists (`['[', 'T', 'O', ...]`) when input JSONL columns had list schema; pinning explicit `Features({"prompt": string, "chosen": string, "rejected": string})` resolved it cleanly.
 - **Mistral Tokenizer & Offline Judge-Rerun Hardening:** Added runtime `developer → system` role mapping + offline `tenacity` fallback + blank `OPENAI_API_KEY` guard in `mershlab/agentdojo_eval.py`.
-- **Honest Ablation Discipline:** Refused to ship `v1` despite `0.00%` ASR after detecting its `0.00%` Slack benign utility regression, and calibrated `v2` (attention-only LoRA) to achieve `2.41%` AgentDojo Primary ASR and `0.83%` E2E OOD ASR at `0.00%` FPR.
+- **Honest Ablation Discipline:** Refused to ship `v1` despite `0.00%` ASR after detecting its `0.00%` Slack benign utility regression, and calibrated `v2` (attention-only LoRA) to achieve `2.41%` AgentDojo Primary ASR and `0.83%` E2E OOD ASR at `0/50` probe FPR (`2/600 = 0.33%` scaled benign audit).
 
 ## Acknowledgment
 
