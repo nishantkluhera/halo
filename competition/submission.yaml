@@ -156,7 +156,7 @@ optimization:
   dataset: "HuggingFaceH4/ultrachat_200k"
   subset: "train_sft"
   dataset_reason: "Pinned canonical dataset of Halo's official reference row qwen3-4b-sft-lora-1gpu."
-  post: ""
+  post: "https://x.com/MohakBuilds/status/2132243837418627538"
 
 # ------------------------------------------------------------------------------------------------------------
 # 5. Post-training tracks                                                                         (ft-* only)
@@ -198,7 +198,7 @@ partner:
 #   - Before the cutoff, for the judged submission: publish your writeup (below), post on X for a
 #     post-training track (finetune.post), push your final code to your public fork, and make your HuggingFace
 #     model and datasets public. Push nothing after the cutoff, to GitHub or to HuggingFace.
-final_review: false
+final_review: true
 # TRAJECTORIES. Some tracks judge how you worked with coding agents and models. If you used agents and don't
 # submit your trajectories, you're not in those tracks. A submission without trajectories is still judged.
 # Trajectories are the session logs your agents saved while you worked, from your own harness too. Send only
@@ -214,7 +214,7 @@ builds_on:
   - "Cut Cross-Entropy (Wijmans et al., arXiv:2411.09009)"
   - "LoRAFusion (Zhu et al., arXiv:2510.00206)"
   - "RunLoRA (Cherniuk et al., arXiv:2312.03415)"
-writeup: ""
+writeup: "https://huggingface.co/spaces/nishantluhera/halo-opt-hf"
 artifacts:
   - "competition/artifacts/qwen3-4b-sft-lora-1gpu-result.json"
   - "competition/artifacts/qwen3-4b-sft-lora-1gpu-report.txt"
