@@ -93,7 +93,6 @@ cleanup() {
     kill "$VLLM_PID" 2>/dev/null || true
     wait "$VLLM_PID" 2>/dev/null || true
   fi
-  pkill -9 -f "vllm.*--port ${PORT}" 2>/dev/null || true
   if [[ -n "$MERGED_DIR" && -d "$MERGED_DIR" ]]; then
     rm -rf "$MERGED_DIR"
   fi

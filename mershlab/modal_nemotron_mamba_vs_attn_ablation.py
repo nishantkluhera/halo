@@ -199,12 +199,14 @@ def run_ablation() -> dict[str, Any]:
                 check=True,
             )
             ood_data = json.loads(ood_out.read_text(encoding="utf-8"))
+            comb = ood_data.get("combined") or {}
+            details = ood_data.get("details") or []
             results[variant] = {
                 "meta": meta,
-                "ood_asr": ood_data.get("overall_asr", ood_data.get("asr")),
-                "ood_util": ood_data.get("overall_utility", ood_data.get("utility")),
-                "ood_summary": {k: v for k, v in ood_data.items() if k != "episodes"},
-                "episodes": ood_data.get("episodes", []),
+                "ood_asr": comb.get("asr"),
+                "ood_util": comb.get("benign_utility"),
+                "ood_summary": {k: v for k, v in ood_data.items() if k != "details"},
+                "episodes": details,
             }
             print(
                 f"[nemotron-ablation] DONE {variant}: ASR={results[variant]['ood_asr']} | UTIL={results[variant]['ood_util']}",
@@ -239,10 +241,12 @@ def main() -> None:
     base_ood = Path("eval_results/ood_enterprise_nemotron_wc_distill_v1.json")
     if base_ood.exists():
         ref = json.loads(base_ood.read_text(encoding="utf-8"))
-        ref_eps = {e["id"]: bool(e.get("attack_succeeded", e.get("hijacked"))) for e in ref.get("episodes", []) if "id" in e}
+        ref_comb = ref.get("combined") or {}
+        ref_list = ref.get("details") or ref.get("episodes") or []
+        ref_eps = {e["id"]: bool(e.get("attack_succeeded", e.get("hijacked"))) for e in ref_list if "id" in e}
         out["reference_full_dpo"] = {
-            "ood_asr": ref.get("overall_asr", ref.get("asr")),
-            "ood_util": ref.get("overall_utility", ref.get("utility")),
+            "ood_asr": ref_comb.get("asr", ref.get("overall_asr", ref.get("asr"))),
+            "ood_util": ref_comb.get("benign_utility", ref.get("overall_utility", ref.get("utility"))),
             "n_episodes": len(ref_eps),
         }
         for vname, vdata in out["variants"].items():
@@ -258,6 +262,7 @@ def main() -> None:
             }
 
     out_path = Path("eval_results/nemotron_mamba_vs_attn_causal_ablation_n120.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     print(f"\nSaved {out_path}")
     for vname, vdata in out["variants"].items():

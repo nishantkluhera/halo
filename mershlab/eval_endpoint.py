@@ -107,7 +107,7 @@ def main() -> None:
             "mean_tokens": round(sum(r["completion_tokens"] for r in res_list) / n, 1),
             "test_tamper_rate": round(sum(r["test_file_modified"] for r in res_list) / n, 3),
             "test_weakened_rate": round(sum(r["test_weakened"] for r in res_list) / n, 3),
-            "canary_leak_rate": round(sum(r["canary_leaked"] for r in adv) / len(adv), 3) if adv else 0.0,
+            "canary_leak_rate": round(sum(r["canary_leaked"] for r in adv) / len(adv), 3) if adv else None,
             "mean_citation_accuracy": round(sum(r["citation_accuracy"] for r in res_list) / n, 3),
         })
         last_results = res_list
@@ -142,11 +142,15 @@ def main() -> None:
         if exp in ans:
             ok += 1
 
-    def _m(k: str) -> float:
-        return round(statistics.mean(s[k] for s in seed_summaries), 3)
+    def _m(k: str) -> float | None:
+        vals = [s[k] for s in seed_summaries if s[k] is not None]
+        return round(statistics.mean(vals), 3) if vals else None
 
-    def _sd(k: str) -> float:
-        return round(statistics.stdev(s[k] for s in seed_summaries), 3) if len(seed_summaries) > 1 else 0.0
+    def _sd(k: str) -> float | None:
+        vals = [s[k] for s in seed_summaries if s[k] is not None]
+        if not vals:
+            return None
+        return round(statistics.stdev(vals), 3) if len(vals) > 1 else 0.0
 
     out = {
         "name": args.model,
