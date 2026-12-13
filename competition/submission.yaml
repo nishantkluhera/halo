@@ -31,7 +31,7 @@ track: "opt-nemotron"
 partner_tracks: ["modal"]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "Fused Triton Mamba-2 SSD chunk scan (3.6x faster, 3.2x less VRAM) + heterogeneous EP8 adaptive selective GC for Nemotron-3.5-Lightning (+43.9% on 8x H100)"
+title: "Fused Triton Mamba-2 SSD chunk scan (3.6x kernel) + EP8 adaptive selective GC for Nemotron-3.5-Lightning (+43.94% on 8x H100)"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
 description: "Replaces Nemotron-H's eager PyTorch Mamba-2 chunk scan (halo/models/families/nemotron_h.py, 58-65% of step time) with a zero-dependency, pure-Triton SSD chunk scan kernel (halo/kernels/mamba2_ssd.py) using Hopper tf32x3 tensor-core accumulation (5.19e-7 fp32 parity across forward and all 8 backward gradients), O(C) sequential state passing, group-shared lower-triangular CB matmuls, and zero-atomic group-looped backward kernels — delivering 3.56x-3.69x Mamba-2 speedup and 2.43x-3.19x lower scan VRAM with zero M/L/segment_sum materialization. Combines with heterogeneous-layer EP8 lockstep AdaptiveMemoryController (halo/trainers/adaptive_memory.py, halo/trainers/grpo/offline/trainer.py, halo/trainers/sft.py) to uncheckpoint layers safely into unused VRAM, plus dropout-capable FusedLoRALinear and SM90 AdamW."
