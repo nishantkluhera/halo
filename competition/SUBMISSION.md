@@ -137,7 +137,7 @@ Every engineering discovery, bug fix, and evaluation harness in this submission 
 - **Falsification-First Iteration:** Agents enforced strict promotion gates — catching `ad-dpo-v3` gradient dilution and rejecting it on held-out data, verifying `0/31` tool contamination programmatically, and discovering the 99× White Circle recall lift (`0.85% → 83.05%` TPR) via iterative failure-trace inspection.
 - **Zero-Error Reproducibility:** Agents built and verified the offline vendored `agentdojo==0.1.35` harness, 6-way parallel Modal H200 sweeps, independent 2nd training-seed replication (`seed=43`: `8.63%` AgentDojo, `1.67%` E2E OOD @ `0%` FPR), and self-contained 1-command judge scripts (`mershlab/run_ft_nemotron_eval.sh`) with `0` errors across all `11,000+` episodes.
 
-*(Public Lovable writeup URL and connected GitHub repo link will be added here and in `partner_tracks` before final ship.)*
+- **Lovable (Interactive Writeup & Technical Ledger):** Live at `https://mershlab-ft-nemotron.lovable.app` (connected public repo: `https://github.com/nishantkluhera/mershlab-halo-nemotron-app`).
 
 ## Acknowledgment
 
