@@ -2,6 +2,7 @@ schema: 1
 
 track: "ft-meta"
 partner_tracks:
+  - "lovable"
   - "modal"
   - "white-circle"
   - "baseten"
@@ -79,19 +80,19 @@ finetune:
     - "nebius: openai/gpt-oss-120b (initial gold trace baseline)"
   eval_command: "bash mershlab/run_ft_meta_eval.sh --adapter nishantluhera/muse-glimmer-30b-dpo-v2 --output eval_results/rerun_meta.json"
   eval_data: "nishantluhera/mershlab-halo-data"
-  post: ""
+  post: "https://x.com/243nishant/status/2132244455919145325"
 
 partner:
-  used: "Modal (serverless H200 collect/train/eval pipeline for Halo 1.3.0 Offline GRPO IF-RLVR in mershlab/modal_meta_if_grpo.py + 5-benchmark capability radar in eval_results/glimmer_base_capability_probe.json & eval_results/meta_if_grpo_v1_eval.json), White Circle (4,480 audited live view:full trajectory checks across 4 policies in mershlab/policies.json directly scoring multi-turn rollouts), Baseten Cloud Sandboxes (20/20 isolated microVMs verified in eval_results/baseten_sandbox_verification.json), Firecrawl (documentation snapshots embedded in repos), Nebius Token Factory (gold trace generation)."
+  used: "Lovable (interactive research writeup & Technical Ledger); Modal (serverless H200 collect/train/eval pipeline for Halo 1.3.0 Offline GRPO IF-RLVR in mershlab/modal_meta_if_grpo.py + 5-benchmark capability radar in eval_results/glimmer_base_capability_probe.json & eval_results/meta_if_grpo_v1_eval.json), White Circle (4,480 audited live view:full trajectory checks across 4 policies in mershlab/policies.json directly scoring multi-turn rollouts), Baseten Cloud Sandboxes (20/20 isolated microVMs verified in eval_results/baseten_sandbox_verification.json), Firecrawl (documentation snapshots embedded in repos), Nebius Token Factory (gold trace generation)."
   url: ""
   video: ""
 
-final_review: false
+final_review: true
 trajectories:
   - "competition/trajectories.tar.gz"
 builds_on:
   - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License) — used for external cross-model baseline comparison"
-writeup: ""
+writeup: "https://mershlab-ft-meta.lovable.app"
 artifacts:
   - "competition/TRAJECTORIES.md"
   - "eval_results/muse_glimmer_base_3seed.json"
