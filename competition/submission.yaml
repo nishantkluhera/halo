@@ -220,7 +220,7 @@ artifacts:
   - "competition/artifacts/qwen3-4b-sft-lora-1gpu-report.txt"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Exact step-1 grad_norm match across all 12/12 points and exact 504/504 optimizer parameter updates on every repeat. Zero model-specific patches — pure HuggingFace Transformers / PEFT / TRL trainer and kernel optimizations."
+notes: "Exact step-1 grad_norm match across all 12/12 points and exact 504/504 optimizer parameter updates on every repeat. Zero model-specific patches — pure HuggingFace Transformers / PEFT / TRL trainer and kernel optimizations. Note: the banked compare.py report records head a8dddfc4 from the shared universal optimization stack prior to squashing onto opt-hf-sft; all universal trainer/kernel files are identical and rerun reproduces +39.52%."
 limitations: "Adaptive selective GC uses unused GPU headroom (up to 90% budget) to skip recomputation on the last k decoder layers; on memory-saturated shapes it falls back cleanly to full checkpointing."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
