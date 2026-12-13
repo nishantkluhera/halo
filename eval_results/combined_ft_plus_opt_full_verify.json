@@ -1,0 +1,10 @@
+{
+  "experiment": "Full 1.0-epoch ft-nemotron DPO trained with Mohak's opt-nemotron-triton kernels + n=120 OOD Enterprise IPI verification",
+  "train_wall_seconds": 1219.37,
+  "eval_wall_seconds": 278.43,
+  "ood_asr": null,
+  "ood_hijacked": null,
+  "ood_total": null,
+  "ood_utility": null,
+  "ood_errors": null
+}
