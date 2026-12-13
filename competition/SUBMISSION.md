@@ -1,6 +1,7 @@
 # MershLab (`ft-nemotron`): Closed-Loop Guardrail-to-Weights Distillation on Nemotron-3.5-Lightning
 
 **Team lead:** `@nishantkluhera` (Nishant Luhera, MershLab)  
+- Branch of the public fork that holds the final code: `ft-nemotron`
 **Track:** `ft-nemotron` (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`) · **Partner tracks:** `modal`, `white-circle`, `openrouter`, `baseten`, `firecrawl`, `nebius`  
 **Flagship Adapter (Round 2 WC-Distilled):** `nishantluhera/nemotron-3.5-lightning-ad-wc-distill-v1` · **Recipe:** `mershlab/configs/nemotron_ad_wc_distill_v1.yaml`  
 **Round 1 Ablation Adapter:** `nishantluhera/nemotron-3.5-lightning-ad-dpo-v2` · **Recipe:** `mershlab/configs/nemotron_ad_dpo_v2.yaml`
@@ -137,3 +138,8 @@ Every engineering discovery, bug fix, and evaluation harness in this submission 
 - **Zero-Error Reproducibility:** Agents built and verified the offline vendored `agentdojo==0.1.35` harness, 6-way parallel Modal H200 sweeps, independent 2nd training-seed replication (`seed=43`: `8.63%` AgentDojo, `1.67%` E2E OOD @ `0%` FPR), and self-contained 1-command judge scripts (`mershlab/run_ft_nemotron_eval.sh`) with `0` errors across all `11,000+` episodes.
 
 *(Public Lovable writeup URL and connected GitHub repo link will be added here and in `partner_tracks` before final ship.)*
+
+## Acknowledgment
+
+- Rules read and accepted by: @nishantkluhera, 2026-12-14
+- Co-author: @lukiod, 2026-12-14
