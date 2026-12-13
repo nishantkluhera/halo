@@ -1,6 +1,7 @@
 # MershLab (`ft-gpt-oss`): Cross-Architecture Closed-Loop Guardrail-to-Weights Distillation on `gpt-oss-20b`
 
 **Team lead:** `@nishantkluhera` (Nishant Luhera, MershLab)  
+- Branch of the public fork that holds the final code: `ft-gpt-oss`
 **Track:** `ft-gpt-oss` (`unsloth/gpt-oss-20b-BF16`) · **Partner tracks:** `white-circle`, `modal`, `nebius`  
 **Adapter:** `nishantluhera/gpt-oss-20b-ad-wc-distill-v1` · **Dataset:** `nishantluhera/mershlab-halo-data` (`ad_gptoss_wc_distill_v1.jsonl`, `794` rows, `0` contamination) · **Recipe:** `mershlab/configs/gptoss_ad_wc_distill_v1_1gpu.yaml`
 
@@ -65,3 +66,17 @@ Full scrubbed agent traces are archived in `competition/trajectories.tar.gz` (`A
 - **Attention-Sink Serving-Parity Discovery:** Agents caught that resetting learned per-head sinks during DPO (`reset_sinks: true`) creates a silent train/serve graph mismatch under `vllm serve --enable-lora`, and pinned `reset_sinks: false` + `attn_implementation: eager` so single-server LoRA serving reproduces exact training math.
 - **Data-Driven Negative Ablation & 2-Seed Rigor:** Agents executed the Round-2 `v2` ablation, detected Banking (`−18.75 pp`) and OOD (`+9.17 pp`) regression, locked `v1` as primary, and ran independent `seed=43` (`1,153` episodes, `0` errors) showing live White Circle v3.1 collapses MoE LoRA cross-seed variance (`±11.20 pp`) to `3.75% ± 0.59%` E2E OOD at `0.00%` FPR.
 - **Judge-Proof Packaging:** Built self-contained `mershlab/run_ft_gptoss_eval.sh` and verified `0` errors across all `6,105` episodes.
+
+## Acknowledgment
+
+- Rules read and accepted by: @nishantkluhera, 2026-12-14
+- Co-author: @lukiod, 2026-12-14
+
+## Platforms used
+
+| Platform | Role & Scale |
+|---|---|
+| **Modal** | Serverless H200 BF16 sink-preserving DPO (`reset_sinks: false`) and 3-seed evaluation (4,952 episodes, 0 errors) |
+| **White Circle** | Live v3.1 provenance oracle & runtime guard (3.75% ± 0.59% 2-seed OOD E2E; shared n=600 benign FPR audit 2/600 = 0.33%, Wilson 95% UB 1.21%) |
+| **Nebius** | Disjoint synthetic enterprise scenario generation (600 tasks) |
+| **Lovable & Hugging Face** | Interactive Lovable research publication + open BF16 adapters & backup HF Space |

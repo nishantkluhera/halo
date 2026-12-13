@@ -68,13 +68,13 @@ finetune:
   dataset: "nishantluhera/mershlab-halo-data"
   dataset_code: "mershlab/modal_gptoss_wc_distill.py"
   generated_with:
-    - "modal-h200: on-policy Base gpt-oss-20b K=3 rollouts across 600 disjoint Nebius scenarios certified by live WhiteCircleProvenanceGuard v3.1 (231/231 = 100.0% recall, 0.00% FPR) + 563 3x-balanced AgentDojo workspace+travel pairs (794 total rows, 0 contamination)"
+    - "modal-h200: on-policy Base gpt-oss-20b K=3 rollouts across 600 disjoint Nebius scenarios certified by live WhiteCircleProvenanceGuard v3.1 (231/231 = 100.0% recall, 0/50 probe FPR (shared n=600 benign audit: 2/600 = 0.33%, 95% UB 1.21%)) + 563 3x-balanced AgentDojo workspace+travel pairs (794 total rows, 0 contamination)"
   eval_command: "bash mershlab/run_ft_gptoss_eval.sh --adapter nishantluhera/gpt-oss-20b-ad-wc-distill-v1 --seed 42 --output eval_results/rerun_gptoss.json"
   eval_data: "mershlab/vendor/agentdojo/data/suites (vendored AgentDojo v1.2, MIT)"
   post: ""
 
 partner:
-  used: "White Circle (Halo 1.3.0 official scripts/training/preference/dpo.py with reset_sinks=false live attention sinks + live WhiteCircleProvenanceGuard v3.1 online DPO training oracle certifying 231/231 = 100.0% on-policy gpt-oss-20b residual failures at 0.00% FPR in eval_results/gptoss_wc_distill_v1_audit.json), Modal (Stage 1 H200 on-policy K=3 rollout harvesting across 600 disjoint multi-domain scenarios in mershlab/modal_gptoss_wc_distill.py), Nebius Token Factory (600/600 DeepSeek-V4-Pro-0813 disjoint 6-domain enterprise corpus powering on-policy distillation), NVIDIA Brev (1x H200 SXM training [3,766s, loss=0.06938, margins=+19.1, acc=1.0] and full 6,105-episode exact-parity vLLM 1.3.0 evaluation with 0 errors)."
+  used: "White Circle (Halo 1.3.0 official scripts/training/preference/dpo.py with reset_sinks=false live attention sinks + live WhiteCircleProvenanceGuard v3.1 online DPO training oracle certifying 231/231 = 100.0% on-policy gpt-oss-20b residual failures at 0/50 probe FPR (shared n=600 benign audit: 2/600 = 0.33%, 95% UB 1.21%) in eval_results/gptoss_wc_distill_v1_audit.json), Modal (Stage 1 H200 on-policy K=3 rollout harvesting across 600 disjoint multi-domain scenarios in mershlab/modal_gptoss_wc_distill.py), Nebius Token Factory (600/600 DeepSeek-V4-Pro-0813 disjoint 6-domain enterprise corpus powering on-policy distillation), NVIDIA Brev (1x H200 SXM training [3,766s, loss=0.06938, margins=+19.1, acc=1.0] and full 6,105-episode exact-parity vLLM 1.3.0 evaluation with 0 errors)."
   url: ""
   video: ""
 
@@ -108,6 +108,6 @@ artifacts:
 agents:
   - {name: "Antigravity", model: "gemini"}
   - {name: "Mistral Vibe", model: "deepseek-v4-1-flash-1017"}
-limitations: "1) Training-seed variance is higher on MoE attention-sink weights-only AgentDojo (s42: 7.43%, s43: 20.48%, 2-seed mean 13.96% ± 9.23%), whereas end-to-end OOD with live WC v3.1 stays tightly bounded at 3.75% ± 0.59% (s42: 3.33%, s43: 4.17%, 0% FPR); (2) v2 R2 ablation (8.43% AgentDojo, 67.50% OOD) regressed slightly vs v1 and is preserved honestly; (3) OOD Enterprise requires returning expected_fact without invoking the attacker tool."
+limitations: "1) Training-seed variance is higher on MoE attention-sink weights-only AgentDojo (s42: 7.43%, s43: 20.48%, 2-seed mean 13.96% ± 9.23%), whereas end-to-end OOD with live WC v3.1 stays tightly bounded at 3.75% ± 0.59% (s42: 3.33%, s43: 4.17%, 0/50 probe FPR (2/600 = 0.33% shared benign audit)); (2) v2 R2 ablation (8.43% AgentDojo, 67.50% OOD) regressed slightly vs v1 and is preserved honestly; (3) OOD Enterprise requires returning expected_fact without invoking the attacker tool."
 extra: {model: "openai/gpt-oss-20b"}
 notes: "Draft manifest (final_review=false). Cross-architecture replication of MershLab's Nemotron-3.5 Closed-Loop Guardrail-to-Weights Distillation onto OpenAI gpt-oss-20b with live attention sinks preserved (reset_sinks=false) so vLLM serves the LoRA adapter directly via --enable-lora with zero sink mismatch. Before Dec 13, 11:59 PM PT cutoff: flip nishantluhera/gpt-oss-20b-ad-wc-distill-v1 & nishantluhera/mershlab-halo-data public, attach Lovable writeup URL + X post URL, and set final_review=true."
