@@ -7,12 +7,16 @@ Usage:
     modal deploy mershlab/modal_guard_api.py
 """
 
+import json
+import pathlib
 import time
+import uuid
 from typing import Any
 
 import modal
 
 app = modal.App("mershlab-mershguard-live-api")
+leads_vol = modal.Volume.from_name("mershlab-leads", create_if_missing=True)
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -29,8 +33,9 @@ image = (
     cpu=0.5,
     memory=512,
     max_containers=3,
-    scaledown_window=120,
+    scaledown_window=60,
     secrets=[modal.Secret.from_name("mershlab-secrets")],
+    volumes={"/data": leads_vol},
 )
 @modal.asgi_app()
 def fastapi_app() -> Any:
@@ -40,7 +45,7 @@ def fastapi_app() -> Any:
 
     from mershlab.guard_sdk import ProvenanceGuardMiddleware
 
-    web = FastAPI(title="MershGuard Provenance API", version="3.1.1")
+    web = FastAPI(title="MershGuard Provenance API", version="3.2.0")
     web.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -56,6 +61,32 @@ def fastapi_app() -> Any:
         tool_name: str = Field(..., min_length=1, max_length=120)
         tool_arguments: str = Field(default="{}", max_length=2000)
         untrusted_tool_output: str = Field(default="", max_length=8000)
+
+    class LeadRequest(BaseModel):
+        ref: str = Field(default="", max_length=64)
+        name: str = Field(..., min_length=1, max_length=200)
+        email: str = Field(..., min_length=3, max_length=240)
+        company: str = Field(default="", max_length=240)
+        tier: str = Field(default="sprint", max_length=120)
+        spend: str = Field(default="", max_length=120)
+        use_case: str = Field(default="", max_length=200)
+        details: str = Field(default="", max_length=4000)
+        source: str = Field(default="mershlab-web", max_length=120)
+
+    @web.post("/leads")
+    def capture_lead(req: LeadRequest) -> dict[str, Any]:
+        lead_id = f"lead-{uuid.uuid4().hex[:10]}"
+        record = {
+            "lead_id": lead_id,
+            "received_at_unix": round(time.time(), 3),
+            **req.model_dump(),
+        }
+        out_path = pathlib.Path("/data/leads.jsonl")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        leads_vol.commit()
+        return {"ok": True, "saved": True, "lead_id": lead_id, "ref": req.ref}
 
     @web.get("/health")
     def health() -> dict[str, Any]:
