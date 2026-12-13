@@ -94,6 +94,7 @@ builds_on:
   - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License)"
 writeup: ""
 artifacts:
+  - "competition/TRAJECTORIES.md"
   - "eval_results/ad_dataset_contamination_audit.json"
   - "eval_results/agentdojo_nemotron_3seed_base.json"
   - "eval_results/agentdojo_nemotron_3seed_v2.json"
