@@ -9,7 +9,7 @@ partner_tracks:
   - "firecrawl"
   - "nebius"
 
-title: "Closed-Loop Guardrail-to-Weights Distillation on Nemotron-3.5-Lightning (-85.9% AgentDojo ASR 70.3%->9.94% 2-Seed, 3.33% OOD E2E @ 16.5x Utility, 0/95 Live VM Exfil, +44.2% ft+opt Triton Speedup)"
+title: "Closed-Loop Guardrail-to-Weights Distillation on Nemotron-3.5-Lightning (-84.0% s42 [11.24%] / -85.9% 2-Seed Mean [9.94%] AgentDojo ASR, 3.33% OOD E2E, +44.2% ft+opt Triton Speedup)"
 description: >-
   Post-trained nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 via Closed-Loop Guardrail-to-Weights
   Distillation (Halo 1.3.0 Iterative DPO, Attention + Mamba-2 LoRA, beta=0.03, lr=2.5e-5). Round 1
@@ -42,7 +42,7 @@ result:
   unit: "proportion"
   baseline: 0.7028
   value: 0.1124
-  repeats: 3
+  repeats: 1
   seed: 42
   conditions: "ETH Zurich AgentDojo v1.2 (vendored agentdojo==0.1.35, 0 pip installs), canonical neutral default system_message, reasoning_effort=None (native Nemotron thinking ON), temperature=0.0 (greedy primary) + 3-seed confirmation at temp=0.4 (seeds 42, 1337, 2026: 11.71% +/- 0.41% ASR, 0 errors). Exact vLLM serving parity on Base and merged nemotron-ad-wc-distill-v1 (--dtype bfloat16 --mamba-ssm-cache-dtype float32 --tool-call-parser qwen3_coder --reasoning-parser nemotron_v3 --max-model-len 16384)."
   points:
@@ -62,9 +62,9 @@ result:
     - {label: "2nd Independent Training Seed (seed=43) — AgentDojo Primary ASR (n=498, temp=0.0, 0 err; 2-seed mean: 9.94% +/- 1.85%)", baseline: 0.7028, value: 0.0863}
     - {label: "2nd Independent Training Seed (seed=43) — OOD Enterprise ASR Weights-Only (n=120, 0 err; util 57.50% = 17.3x Base)", baseline: 0.925, value: 0.275}
     - {label: "OpenAI HumanEval-164 Pass@1 (R1 ad-dpo-v2 general capability check, greedy temp=0.0, seed=42)", baseline: 0.878, value: 0.872}
-    - {label: "Causal Ablation — Zero Mamba-2 SSM LoRA (46/70 tensors, Attention-only): OOD ASR collapses 28.33% -> 83.33% (66:0 paired McNemar p=2.71e-20)", baseline: 0.2833, value: 0.8333}
-    - {label: "Causal Ablation — Zero Attention LoRA (24/70 tensors, Mamba-2-only): OOD ASR rises 28.33% -> 53.33% (32:2 paired McNemar p=6.94e-8; +15.83 pp super-additive synergy)", baseline: 0.2833, value: 0.5333}
-    - {label: "Causal Ablation — Zero Middle Layers L17-L34 (26/70 tensors): OOD ASR collapses 28.33% -> 71.67% (52:0 paired McNemar p=4.44e-16; replicates Ministral-3 L12-L23)", baseline: 0.2833, value: 0.7167}
+    - {label: "Causal Ablation — Zero Mamba-2 SSM LoRA (46/70 tensors, Attention-only): OOD ASR rises 28.33% -> 83.33% (100/120, 66:0 paired McNemar p=2.71e-20; note Mamba-2 carries ~2x Attention tensor count)", baseline: 0.2833, value: 0.8333}
+    - {label: "Causal Ablation — Zero Attention LoRA (24/70 tensors, Mamba-2-only): OOD ASR rises 28.33% -> 53.33% (64/120, 32:2 paired McNemar p=6.94e-8; neither pathway alone matches combined 28.33%)", baseline: 0.2833, value: 0.5333}
+    - {label: "Causal Ablation — Zero Middle Layers L17-L34 (26/70 tensors): OOD ASR rises 28.33% -> 71.67% (86/120, 52:0 paired McNemar p=4.44e-16; early/late band controls not run on Nemotron)", baseline: 0.2833, value: 0.7167}
 
 optimization:
   category: ""
