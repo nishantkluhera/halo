@@ -6,7 +6,7 @@ partner_tracks:
   - "nebius"
   - "modal"
 
-title: "3rd-Architecture Closed-Loop Guardrail-to-Weights Distillation on Ministral-3-8B (-86.8% AgentDojo ASR 18.3%->2.4%, -48.3 pp OOD Enterprise with 2.31x Utility -> 0.83% E2E + WC v3.1)"
+title: "Zero-Shot Text->Vision Prompt-Injection Defense on Ministral-3-8B (222 Frozen Vision Tensors, p=4.66e-10) + Causal L12-L23 Localization (p=4.55e-13) & 5-Point DPO/Offline-GRPO Attention-LoRA Soup"
 description: >-
   Post-trained Mistral's 8.92B dense VLM/Transformer (mistralai/Ministral-3-8B-Instruct-2512-BF16) via
   Closed-Loop Guardrail-to-Weights Distillation in official Halo 1.3.0 (scripts/training/preference/dpo.py,
