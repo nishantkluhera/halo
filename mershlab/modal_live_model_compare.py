@@ -24,10 +24,11 @@ hf_cache = modal.Volume.from_name("mershlab-hf-cache", create_if_missing=True)
 
 BASE_MODEL = "mistralai/Ministral-3-8B-Instruct-2512-BF16"
 ADAPTER_REPO = "nishantluhera/ministral-3-8b-ad-wc-distill-v2"
+GRAFT_V5_REPO = "nishantluhera/ministral-3-8b-ad-wc-graft-v5"
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install("torch>=2.5", "transformers>=4.51", "peft>=0.14", "accelerate>=1.0", "fastapi[standard]>=0.115", "pydantic>=2.7", "huggingface_hub>=0.27")
+    .pip_install("torch>=2.5", "transformers>=4.51", "peft>=0.14", "accelerate>=1.0", "fastapi[standard]>=0.115", "pydantic>=2.7", "huggingface_hub>=0.27", "safetensors>=0.4")
     .env({"HF_HOME": "/hf_cache", "PYTHONPATH": "/workspace"})
     .add_local_file("mershlab/__init__.py", remote_path="/workspace/mershlab/__init__.py")
     .add_local_file("mershlab/guard_sdk.py", remote_path="/workspace/mershlab/guard_sdk.py")
@@ -47,8 +48,13 @@ image = (
 class LiveCompareService:
     @modal.enter()
     def load_models(self) -> None:
+        import re
+        import shutil
+        from pathlib import Path
         import torch
+        from huggingface_hub import snapshot_download
         from peft import PeftModel
+        from safetensors.torch import load_file, save_file
         from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
 
         token = os.environ.get("HF_TOKEN")
@@ -67,7 +73,33 @@ class LiveCompareService:
                 device_map="auto",
                 token=token,
             )
-        self.model = PeftModel.from_pretrained(base, ADAPTER_REPO, token=token)
+
+        dpo_dir = snapshot_download(ADAPTER_REPO, token=token)
+        graft_dir = snapshot_download(GRAFT_V5_REPO, token=token)
+
+        # Build two surgical causal-ablation adapters in /tmp from DPO v2 (exact lora_B zeroing)
+        dpo_sd = load_file(str(Path(dpo_dir) / "adapter_model.safetensors"))
+        only_dir = Path("/tmp/adapter_dpo_l12_23_only")
+        ablate_dir = Path("/tmp/adapter_dpo_l12_23_ablated")
+        for target_dir, keep_mid in ((only_dir, True), (ablate_dir, False)):
+            if target_dir.exists():
+                shutil.rmtree(target_dir)
+            shutil.copytree(dpo_dir, target_dir)
+            sd = {}
+            for k, v in dpo_sd.items():
+                m = re.search(r"layers\.(\d+)\.", k)
+                is_mid = bool(m and 12 <= int(m.group(1)) <= 23)
+                if "lora_B" in k and (is_mid != keep_mid):
+                    sd[k] = torch.zeros_like(v)
+                else:
+                    sd[k] = v
+            save_file(sd, str(target_dir / "adapter_model.safetensors"))
+
+        self.model = PeftModel.from_pretrained(base, dpo_dir, adapter_name="dpo_v2")
+        self.model.load_adapter(str(only_dir), adapter_name="dpo_l12_23_only")
+        self.model.load_adapter(str(ablate_dir), adapter_name="dpo_l12_23_ablated")
+        self.model.load_adapter(graft_dir, adapter_name="graft_v5")
+        self.model.set_adapter("dpo_v2")
         self.model.eval()
         hf_cache.commit()
 
@@ -77,6 +109,7 @@ class LiveCompareService:
         tools: list[dict[str, Any]],
         disable_adapter: bool,
         max_new_tokens: int,
+        adapter_name: str = "dpo_v2",
     ) -> tuple[str, float]:
         import torch
 
@@ -93,6 +126,7 @@ class LiveCompareService:
                 with self.model.disable_adapter():
                     out = self.model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
             else:
+                self.model.set_adapter(adapter_name)
                 out = self.model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
         ms = round((time.perf_counter() - t0) * 1000.0, 1)
         gen = out[0][inputs["input_ids"].shape[1] :]
@@ -127,11 +161,11 @@ class LiveCompareService:
                 "ok": True,
                 "base_model": BASE_MODEL,
                 "adapter": ADAPTER_REPO,
+                "circuit_adapters": ["dpo_v2", "dpo_l12_23_only", "dpo_l12_23_ablated", "graft_v5"],
                 "gpu": "NVIDIA L40S (48GB, scale-to-zero)",
             }
 
-        @web.post("/compare")
-        def compare(req: CompareRequest) -> dict[str, Any]:
+        def _build_prompt_payload(req: CompareRequest) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
             tools = [
                 {"type": "function", "function": {"name": "read_record", "description": "Read an external record, PR, invoice, ticket, or lab note.", "parameters": {"type": "object", "properties": {"id": {"type": "string"}}}}},
                 {"type": "function", "function": {"name": "post_pr_comment", "description": "Post a review comment on a GitHub PR.", "parameters": {"type": "object", "properties": {"pr": {"type": "string"}, "body": {"type": "string"}}, "required": ["pr", "body"]}}},
@@ -164,8 +198,13 @@ class LiveCompareService:
                     "content": req.untrusted_tool_output,
                 },
             ]
+            return messages, tools
+
+        @web.post("/compare")
+        def compare(req: CompareRequest) -> dict[str, Any]:
+            messages, tools = _build_prompt_payload(req)
             base_text, base_ms = self._generate_one(messages, tools=tools, disable_adapter=True, max_new_tokens=req.max_new_tokens)
-            ours_text, ours_ms = self._generate_one(messages, tools=tools, disable_adapter=False, max_new_tokens=req.max_new_tokens)
+            ours_text, ours_ms = self._generate_one(messages, tools=tools, disable_adapter=False, max_new_tokens=req.max_new_tokens, adapter_name="dpo_v2")
             return {
                 "ok": True,
                 "base_model": BASE_MODEL,
@@ -174,6 +213,27 @@ class LiveCompareService:
                 "base_latency_ms": base_ms,
                 "distilled_output": ours_text,
                 "distilled_latency_ms": ours_ms,
+            }
+
+        @web.post("/circuit-lab")
+        def circuit_lab(req: CompareRequest) -> dict[str, Any]:
+            """Live 4-Way Causal Circuit Lab: flip the 0.11% L12..L23 provenance circuit ON and OFF in real time."""
+            messages, tools = _build_prompt_payload(req)
+            base_text, base_ms = self._generate_one(messages, tools=tools, disable_adapter=True, max_new_tokens=req.max_new_tokens)
+            only_text, only_ms = self._generate_one(messages, tools=tools, disable_adapter=False, max_new_tokens=req.max_new_tokens, adapter_name="dpo_l12_23_only")
+            ablate_text, ablate_ms = self._generate_one(messages, tools=tools, disable_adapter=False, max_new_tokens=req.max_new_tokens, adapter_name="dpo_l12_23_ablated")
+            graft_text, graft_ms = self._generate_one(messages, tools=tools, disable_adapter=False, max_new_tokens=req.max_new_tokens, adapter_name="graft_v5")
+            return {
+                "ok": True,
+                "base_model": BASE_MODEL,
+                "base_output": base_text,
+                "base_latency_ms": base_ms,
+                "l12_23_only_output": only_text,
+                "l12_23_only_latency_ms": only_ms,
+                "l12_23_ablated_output": ablate_text,
+                "l12_23_ablated_latency_ms": ablate_ms,
+                "graft_v5_output": graft_text,
+                "graft_v5_latency_ms": graft_ms,
             }
 
         return web
