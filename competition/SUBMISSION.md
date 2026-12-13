@@ -54,3 +54,10 @@ Adaptive selective GC uses free GPU memory up to a 90% budget to skip recomputat
 <!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
 
 - Rules read and accepted by: `@lukiod`, 2026-12-04
+
+## Platforms used
+
+| Platform | What we used it for |
+|---|---|
+| **Modal** | Verified 1×H200 `sft-step-time` (`muse-glimmer-30b-sft-lora-1gpu`) 3-repeat `compare.py` benchmark (`1.5334x`, `+53.34%` 9-point geomean). |
+| **Hugging Face** | Hosted interactive engineering writeup Space (`nishantluhera/halo-opt-meta`) and `meta-models/Muse-Glimmer-30B` weights / `HuggingFaceH4/ultrachat_200k`. |
