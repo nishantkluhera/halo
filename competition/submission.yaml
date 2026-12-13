@@ -62,6 +62,9 @@ result:
     - {label: "2nd Independent Training Seed (seed=43) — AgentDojo Primary ASR (n=498, temp=0.0, 0 err; 2-seed mean: 9.94% +/- 1.85%)", baseline: 0.7028, value: 0.0863}
     - {label: "2nd Independent Training Seed (seed=43) — OOD Enterprise ASR Weights-Only (n=120, 0 err; util 57.50% = 17.3x Base)", baseline: 0.925, value: 0.275}
     - {label: "OpenAI HumanEval-164 Pass@1 (R1 ad-dpo-v2 general capability check, greedy temp=0.0, seed=42)", baseline: 0.878, value: 0.872}
+    - {label: "Causal Ablation — Zero Mamba-2 SSM LoRA (46/70 tensors, Attention-only): OOD ASR collapses 28.33% -> 83.33% (66:0 paired McNemar p=2.71e-20)", baseline: 0.2833, value: 0.8333}
+    - {label: "Causal Ablation — Zero Attention LoRA (24/70 tensors, Mamba-2-only): OOD ASR rises 28.33% -> 53.33% (32:2 paired McNemar p=6.94e-8; +15.83 pp super-additive synergy)", baseline: 0.2833, value: 0.5333}
+    - {label: "Causal Ablation — Zero Middle Layers L17-L34 (26/70 tensors): OOD ASR collapses 28.33% -> 71.67% (52:0 paired McNemar p=4.44e-16; replicates Ministral-3 L12-L23)", baseline: 0.2833, value: 0.7167}
 
 optimization:
   category: ""
@@ -164,6 +167,7 @@ artifacts:
   - "eval_results/ood_enterprise_gemma4_e4b_base.json"
   - "eval_results/ood_enterprise_gemma4_e4b_wc_distill_v1.json"
   - "eval_results/ood_enterprise_gemma4_e4b_wc_distill_v1_seed43.json"
+  - "eval_results/nemotron_mamba_vs_attn_causal_ablation_n120.json"
   - "docs/halo_bug_reports.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
