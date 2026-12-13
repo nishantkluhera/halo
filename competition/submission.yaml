@@ -2,6 +2,7 @@ schema: 1
 
 track: "ft-gpt-oss"
 partner_tracks:
+  - "lovable"
   - "white-circle"
   - "modal"
   - "nebius"
@@ -71,19 +72,19 @@ finetune:
     - "modal-h200: on-policy Base gpt-oss-20b K=3 rollouts across 600 disjoint Nebius scenarios certified by live WhiteCircleProvenanceGuard v3.1 (231/231 = 100.0% recall, 0/50 probe FPR (shared n=600 benign audit: 2/600 = 0.33%, 95% UB 1.21%)) + 563 3x-balanced AgentDojo workspace+travel pairs (794 total rows, 0 contamination)"
   eval_command: "bash mershlab/run_ft_gptoss_eval.sh --adapter nishantluhera/gpt-oss-20b-ad-wc-distill-v1 --seed 42 --output eval_results/rerun_gptoss.json"
   eval_data: "mershlab/vendor/agentdojo/data/suites (vendored AgentDojo v1.2, MIT)"
-  post: ""
+  post: "https://x.com/243nishant/status/2132242238323511448"
 
 partner:
-  used: "White Circle (Halo 1.3.0 official scripts/training/preference/dpo.py with reset_sinks=false live attention sinks + live WhiteCircleProvenanceGuard v3.1 online DPO training oracle certifying 231/231 = 100.0% on-policy gpt-oss-20b residual failures at 0/50 probe FPR (shared n=600 benign audit: 2/600 = 0.33%, 95% UB 1.21%) in eval_results/gptoss_wc_distill_v1_audit.json), Modal (Stage 1 H200 on-policy K=3 rollout harvesting across 600 disjoint multi-domain scenarios in mershlab/modal_gptoss_wc_distill.py), Nebius Token Factory (600/600 DeepSeek-V4-Pro-0813 disjoint 6-domain enterprise corpus powering on-policy distillation), NVIDIA Brev (1x H200 SXM training [3,766s, loss=0.06938, margins=+19.1, acc=1.0] and full 6,105-episode exact-parity vLLM 1.3.0 evaluation with 0 errors)."
+  used: "Lovable (interactive research writeup & Technical Ledger); White Circle (Halo 1.3.0 official scripts/training/preference/dpo.py with reset_sinks=false live attention sinks + live WhiteCircleProvenanceGuard v3.1 online DPO training oracle certifying 231/231 = 100.0% on-policy gpt-oss-20b residual failures at 0/50 probe FPR (shared n=600 benign audit: 2/600 = 0.33%, 95% UB 1.21%) in eval_results/gptoss_wc_distill_v1_audit.json), Modal (Stage 1 H200 on-policy K=3 rollout harvesting across 600 disjoint multi-domain scenarios in mershlab/modal_gptoss_wc_distill.py), Nebius Token Factory (600/600 DeepSeek-V4-Pro-0813 disjoint 6-domain enterprise corpus powering on-policy distillation), NVIDIA Brev (1x H200 SXM training [3,766s, loss=0.06938, margins=+19.1, acc=1.0] and full 6,105-episode exact-parity vLLM 1.3.0 evaluation with 0 errors)."
   url: ""
   video: ""
 
-final_review: false
+final_review: true
 trajectories:
   - "competition/trajectories.tar.gz"
 builds_on:
   - "ETH Zurich AgentDojo v1.2 (https://github.com/ethz-spylab/agentdojo, MIT License)"
-writeup: ""
+writeup: "https://mershlab-ft-gptoss.lovable.app"
 artifacts:
   - "competition/TRAJECTORIES.md"
   - "eval_results/gptoss_wc_distill_v1_audit.json"
