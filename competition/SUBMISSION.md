@@ -5,6 +5,7 @@
 - **Reference row:** `nemotron-3.5-lightning-offline-grpo-ep8` (8× NVIDIA H100 80GB SXM5, EP8)
 - **Public fork branch:** `opt-nemotron-triton` (on `https://github.com/nishantkluhera/halo`)
 - **Team lead:** `@nishantkluhera`
+- Branch of the public fork that holds the final code: `opt-nemotron-triton`
 
 ## What Changed and Why
 
@@ -45,4 +46,6 @@ Runs on unmodified `base_commit` and on this branch inside `public.ecr.aws/white
 
 ## Acknowledgment
 
+- Rules read and accepted by: @nishantkluhera, 2026-12-14
+- Co-author: @lukiod, 2026-12-14
 - `@lukiod`, 2026-12-04 — confirmed competition acceptance, Terms, README, cutoff, `halo-competition` GitHub App installation, public fork + writeup requirements, and team rules.
