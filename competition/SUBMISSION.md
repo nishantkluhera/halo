@@ -38,7 +38,7 @@ To test Halo 1.3.0's **`scripts/training/grpo/offline.py` (`loss_type: dapo`, `M
 | **Math: `GSM8K` (`n=200`)** | 96.00% (192/200) | 95.50% (191/200) | −0.50 pp (−1 item) |
 | **Competition Math: `AIME 2025` (full I+II `n=30`)** | 70.00% (21/30) | 63.33% (19/30) | −6.67 pp (−2 items) |
 
-Unweighted mean across all 4 large-`n` (`n ≥ 198`) benchmarks is **`+1.45 pp` net positive**, confirming Halo 1.3.0 DAPO Offline GRPO with `MuseHeadTransform` improves strict programmatic instruction adherence and graduate STEM reasoning without general capability collapse.
+Unweighted mean across all 5 large-`n` (`n ≥ 198`) metrics (`+2.74, +1.64, +3.54, 0.00, −0.50 pp`) is **`+1.48 pp` net positive** (`+1.98 pp` across the 4 non-regression rows), confirming Halo 1.3.0 DAPO Offline GRPO with `MuseHeadTransform` improves strict programmatic instruction adherence and graduate STEM reasoning without general capability collapse.
 
 ---
 

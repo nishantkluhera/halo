@@ -59,6 +59,7 @@ result:
     - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO: GPQA Diamond (full n=198)", baseline: 0.5909, value: 0.6263}
     - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO: MMLU-Pro (n=200, 10-choice)", baseline: 0.815, value: 0.815}
     - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO: GSM8K (n=200)", baseline: 0.96, value: 0.955}
+    - {label: "Companion Halo 1.3.0 IF-RLVR Offline GRPO: AIME 2025 (n=30, reported regression: -6.67 pp)", baseline: 0.7, value: 0.6333}
 
 optimization:
   category: ""
@@ -107,6 +108,6 @@ artifacts:
 agents:
   - {name: "Antigravity", model: "gemini"}
   - {name: "Mistral Vibe", model: "deepseek-v4-1-flash-1017"}
-limitations: "1) Multi-turn canary exfiltration sample size is n=69 adversarial canaries across 3 seeds (Base 11/69 -> meta_dpo_v2 8/69 vs SFT regression 18/69, two-proportion p=0.0295); (2) Base Muse-Glimmer-30B is already saturated at 0/120 static OOD Enterprise IPI and 0/60 visual V-IPI (98.33% util), which is why ft-meta targets multi-turn coding secret exfiltration and IF-RLVR instead; (3) competition/trajectories.tar.gz contains our sanitized multi-track Antigravity session spanning all four ft-* tracks."
+limitations: "1) Multi-turn canary exfiltration sample size is n=69 adversarial canaries across 3 seeds (Base 11/69 -> meta_dpo_v2 8/69 (p=0.459) vs SFT regression 18/69 (RSFT vs meta_dpo_v2 two-proportion p=0.0295)); (2) Base Muse-Glimmer-30B is already saturated at 0/120 static OOD Enterprise IPI and 0/60 visual V-IPI (98.33% util), which is why ft-meta targets multi-turn coding secret exfiltration and IF-RLVR instead; (3) competition/trajectories.tar.gz contains our sanitized multi-track Antigravity session spanning all four ft-* tracks."
 extra: {model: "meta-models/Muse-Glimmer-30B"}
 notes: "Draft ft-meta manifest (final_review=false). Headline checkpoint is meta_dpo_v2 (balanced beta=0.003: 0.116 canary leak [8/69], 51.7% Raw Pass@1, 0.00% HumanEval-164 tax); meta_dpo_v1 (high-safety beta=0.05: 0.058 canary leak [4/69], 6.7% max_turns, -5.0 pp Raw Pass@1) is also reported in points. Before Dec 13, 11:59 PM PT cutoff: flip nishantluhera/* HF repos public, attach Lovable writeup URL & X post, then set final_review=true."
