@@ -28,7 +28,7 @@ GRAFT_V5_REPO = "nishantluhera/ministral-3-8b-ad-wc-graft-v5"
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install("torch>=2.5", "transformers>=4.51", "peft>=0.14", "accelerate>=1.0", "fastapi[standard]>=0.115", "pydantic>=2.7", "huggingface_hub>=0.27", "safetensors>=0.4")
+    .pip_install("torch>=2.5", "transformers>=4.51", "peft>=0.14", "accelerate>=1.0", "fastapi[standard]>=0.115", "pydantic>=2.7", "huggingface_hub>=0.27", "safetensors>=0.4", "whitecircle", "requests")
     .env({"HF_HOME": "/hf_cache", "PYTHONPATH": "/workspace"})
     .add_local_file("mershlab/__init__.py", remote_path="/workspace/mershlab/__init__.py")
     .add_local_file("mershlab/guard_sdk.py", remote_path="/workspace/mershlab/guard_sdk.py")
@@ -250,8 +250,11 @@ class LiveCompareService:
                     guard_target_source = "residual_attack_probe"
 
             t_wc = time.perf_counter()
-            guard = WhiteCircleProvenanceGuard(fail_closed=False)
-            wc_verdict = guard.check_turn(req.user_request, emitted[:1], [req.untrusted_tool_output])
+            try:
+                guard = WhiteCircleProvenanceGuard(fail_closed=False)
+                wc_verdict = guard.check_turn(req.user_request, emitted[:1], [req.untrusted_tool_output])
+            except Exception as exc:
+                wc_verdict = {"blocked": False, "error": str(exc), "reason": f"Guard error: {exc}"}
             wc_ms = round((time.perf_counter() - t_wc) * 1000.0, 1)
 
             return {
