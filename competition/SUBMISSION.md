@@ -62,6 +62,9 @@ VLLM_SERVER_URL=http://127.0.0.1:8000 python -m mershlab.eval_endpoint \
 - **Halo 1.3.0 (White Circle):** Trained with `scripts/training/preference/dpo.py` (`use_liger_kernel: false`, exact `language_model.layers` LoRA regex, `assistant_message_template: "<|start|>assistant"`) + 2 upstream Halo 1.3.0 patches (`docs/halo_bug_reports.md`).
 - **White Circle API (`view: full`):** `4,480` audited live trajectory checks across 4 declarative policies (`mershlab/policies.json`, `eval_results/whitecircle_audit_summary.json`).
 - **Baseten Cloud Sandboxes:** `20/20` isolated microVMs verified (`1.45s` mean boot, `0` errors in `eval_results/baseten_sandbox_verification.json`).
+- **Modal:** Serverless `H200` collect/train/eval pipeline for Halo 1.3.0 DPO & IF-RLVR Offline GRPO (`mershlab/modal_meta_if_grpo.py`).
+- **Lovable:** Interactive research publication & beta-frontier explorer hosted at `https://mershlab-ft-meta.lovable.app` (public repo: `https://github.com/nishantkluhera/mershlab-halo-meta-app`).
+- **Hugging Face:** Hosted `nishantluhera/muse-glimmer-30b-dpo-v2`, `dpo-v1`, `if-grpo-v1`, and `nishantluhera/mershlab-halo-data`.
 - **Firecrawl & Nebius Token Factory:** Documentation snapshots and initial gold trace synthesis.
 
 ---
